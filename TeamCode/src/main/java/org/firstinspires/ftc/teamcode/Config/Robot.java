@@ -1,0 +1,58 @@
+package org.firstinspires.ftc.teamcode.Config;
+import com.pedropathing.follower.Follower;
+
+import com.pedropathing.math.Pose;
+import com.pedropathing.utils.Timer;
+import com.qualcomm.hardware.lynx.LynxModule;
+import com.qualcomm.robotcore.hardware.HardwareMap;
+
+import org.firstinspires.ftc.teamcode.Config.Subsystems.Intake;
+import org.firstinspires.ftc.teamcode.Config.Subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
+import org.firstinspires.ftc.teamcode.Util.Alliance;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
+
+public class Robot {
+
+    public final Follower f;
+    //
+    private final LynxModule hub;
+    //    private final Shooter s;
+    public final Intake i;
+    //    public final Turret t;
+    public Alliance a;
+    final Timer loop = new Timer();
+    public static Pose endPose;
+
+
+
+    public Robot(HardwareMap h, Alliance a) {
+        this.a = a;
+
+        f = Constants.create(h);
+//        s = new Shooter(h);
+        i = new Intake(h);
+//        t = new Turret(h,false);
+
+        hub = h.getAll(LynxModule.class).get(0);
+        hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
+
+        loop.reset();
+    }
+
+//    public void periodic() {
+//        if(loop.milliseconds() % 5 == 0) {
+//            hub.clearBulkCache();
+//        }
+//        f.update();
+//        i.periodic();
+//        s.periodic();
+//        t.update();
+//        s.shooterspeed();
+//        s.shooterspeedFAR();
+//
+//
+//    }
+
+    public void stop() {endPose = f.pose(); }
+}
