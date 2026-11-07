@@ -18,7 +18,9 @@ public class RobotConstants {
     public static boolean SLEW_RATE_ENABLED = true;
     public static double SLEW_RATE_DEG_PER_SEC = 720;
     public static double TURRET_SLEW_MAX_DT_SEC = 0.05;
-    public static double TURRET_ANG_VEL_LEAD_SEC = 0.05;
+
+
+    public static double TURRET_ANG_VEL_LEAD_SEC = 0.02;
 
     // Turret Physical Offset (Inches)
     public static double TURRET_X_OFFSET = 0;
@@ -27,36 +29,39 @@ public class RobotConstants {
     // Turret PID + encoder
     public static double ENCODER_WRAP_VOLTAGE = 3.2;            // wrap the analog encoder at 3.2 V, not the noisy top-end
     public static double ENCODER_WRAP_OFFSET_DEG = 180;         // positive seam shift to move the unwrap boundary away from common aim angles
+    public static double ENCODER_SENSOR_SEAM_DEG = 310;         // raw encoder discontinuity is between 303 and 318 degrees
+    public static double ENCODER_SENSOR_SEAM_CORRECTION_DEG = 22; // 15-degree seam jump plus 7-degree additional correction
     //    public static double ENCODER_ZERO_DEG = 182.3625;  // raw encoder deg when turret faces forward on the 3.2 V wrap scale
-    public static double ENCODER_ZERO_DEG = 181.35;  // raw encoder deg when turret faces forward on the 3.2 V wrap scale
+    public static double ENCODER_ZERO_DEG = 140;  // raw encoder deg when turret faces forward on the 3.2 V wrap scale
 
     // Turret PID tuning
-    public static double TURRET_P = 0.0039;
-    public static double TURRET_I = 0;
-    public static double TURRET_D = 0.0003;
-    public static double TURRET_F = 0.08;
+    public static double TURRET_P = 0.0032;
+    public static double TURRET_I = 0.047;
+    public static double TURRET_SET_ANGLE_I = 0;
+    public static double TURRET_D = 0.00047;
+    public static double TURRET_F = 0.06;
 
     public static double TURRET_MAX_POWER = 0.5;
     public static boolean TURRET_PID_OUTPUT_INVERT = true;
-    public static double TURRET_WIRE_MIN_DEG = -455;
-    public static double TURRET_WIRE_MAX_DEG = 95; //97.975;
+    public static double TURRET_WIRE_MIN_DEG = -200;//-450
+    public static double TURRET_WIRE_MAX_DEG = 200; //97.975;
     public static double TURRET_SOFT_LIMIT_MARGIN_DEG = 5;
 
     // Shooter
-    public static double SHOOTER_P = 0.006;
+    public static double SHOOTER_P = 0.0065;
     public static double SHOOTER_I = 0;
     public static double SHOOTER_D = 0;
     public static double SHOOTER_F = 1;
     public static double DEADBAND_RPM = 15;
     public static double BANG_VELOCITY = 1;
     public static double OFFSET_RPM = 0;
-    public static double OFFSET_HOOD = 0.14; //-0.4;
+    public static double OFFSET_HOOD = 0.0; //-0.4;
     public static double MANUAL_HOOD_POSITION = 0.5;
     public static double SPEED_SCALE = 1;
 
     // Testing Constants for Interp
     public static double TEST_SHOOTER_RPM = 0;
-    public static double TEST_HOOD_POSITION = 0.5;
+    public static double TEST_HOOD_POSITION = 0.9;
 
     // Intake
     public static double LATCH_BLOCK_POS = 0.65;
@@ -79,10 +84,10 @@ public class RobotConstants {
     public static int     TARGET_BALL_COUNT = 3;           // used for LED gradient scaling
 
     // Turret field targets (inches)
-    public static double HP_HIVE_X = 75;
-    public static double HP_HIVE_Y = 80;
-    public static double GARDEN_HIVE_X = 65;
-    public static double GARDEN_HIVE_Y = 60;
+    public static double HP_HIVE_X = 64;
+    public static double HP_HIVE_Y = 87.5;
+    public static double GARDEN_HIVE_X = 64;
+    public static double GARDEN_HIVE_Y = 59;
 
     // SOTM test tuning. Estimate projectile flight time; tune this for the shooter.
     public static double SOTM_FLIGHT_TIME_SEC = 0.4;

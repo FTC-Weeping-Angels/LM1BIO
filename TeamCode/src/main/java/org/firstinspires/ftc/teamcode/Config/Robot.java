@@ -7,7 +7,7 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Intake;
-import org.firstinspires.ftc.teamcode.Config.Subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.Config.Subsystems.shootersauce;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
 import org.firstinspires.ftc.teamcode.Util.Alliance;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
@@ -17,9 +17,9 @@ public class Robot {
     public final Follower f;
     //
     private final LynxModule hub;
-    //    private final Shooter s;
+    public final shootersauce s;
     public final Intake i;
-    //    public final Turret t;
+    public final Turret t;
     public Alliance a;
     final Timer loop = new Timer();
     public static Pose endPose;
@@ -30,9 +30,9 @@ public class Robot {
         this.a = a;
 
         f = Constants.create(h);
-//        s = new Shooter(h);
+        s = new shootersauce(h);
         i = new Intake(h);
-//        t = new Turret(h,false);
+        t = new Turret(h,0);
 
         hub = h.getAll(LynxModule.class).get(0);
         hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
@@ -40,19 +40,20 @@ public class Robot {
         loop.reset();
     }
 
-//    public void periodic() {
-//        if(loop.milliseconds() % 5 == 0) {
-//            hub.clearBulkCache();
-//        }
-//        f.update();
-//        i.periodic();
-//        s.periodic();
-//        t.update();
-//        s.shooterspeed();
-//        s.shooterspeedFAR();
-//
-//
-//    }
+    public void periodic() {
+        if(loop.milliseconds() % 5 == 0) {
+            hub.clearBulkCache();
+        }
+        f.update();
+        i.periodic();
+        i.updateBallDetectionLed();
+        t.update();
+        s.periodic();
+        s.shooterspeed();
+        s.shooterspeedFAR();
+
+
+    }
 
     public void stop() {endPose = f.pose(); }
 }

@@ -7,13 +7,16 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
      import com.qualcomm.robotcore.hardware.HardwareMap;
      import com.qualcomm.robotcore.util.ElapsedTime;
      import com.qualcomm.robotcore.util.Range;
+     import com.seattlesolvers.solverslib.command.Command;
+     import com.seattlesolvers.solverslib.command.InstantCommand;
+     import com.seattlesolvers.solverslib.command.SubsystemBase;
 
      import org.firstinspires.ftc.teamcode.Control.PIDController;
      import org.firstinspires.ftc.teamcode.Util.RobotConstants;
 
 
      @Config
-     public class Turret {
+     public class Turret extends SubsystemBase {
 
      /** Dashboard target used by setManualTargetAngle when tracking is disabled. */
      public static double MANUAL_TARGET_ANGLE_DEG = 0;
@@ -27,6 +30,7 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
 
 
      private boolean isTracking = false;
+     private boolean useSetAngleIntegral = false;
 
      private double targetAngle = 0;
      private double currentCommandedAngle = 0;
@@ -39,6 +43,7 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
      private ElapsedTime slewTimer = new ElapsedTime();
 
      private double lastShiftedEncoderDeg = Double.NaN;
+     private double lastRawEncoderDeg = Double.NaN;
      private double absEncoderDeg = 0;   // continuous turret frame deg, can be <- 180 or >180
 
      private double lastPower = Double.NaN;
@@ -99,6 +104,7 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
 
      public void startTrack(){
      isTracking = true;
+     useSetAngleIntegral = false;
      }
      public void stopTrack(){
      isTracking = false;
@@ -140,6 +146,7 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
      //restore absolute state with the correct rotation loop
      absEncoderDeg = currentZeroed + k * 360.0;
      lastShiftedEncoderDeg = readShiftedEncoderDeg(currentRaw); //sync the delta tracker
+     lastRawEncoderDeg = currentRaw;
 
      targetAngle = absEncoderDeg + startingAngle;
      currentCommandedAngle = targetAngle;
@@ -178,6 +185,16 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
      return getCurrentAngle();
      }
 
+     public Command setTurretAngle(double angle) {
+               return new InstantCommand(() -> {
+                    stopTrack();
+                    pidController.reset();
+                    useSetAngleIntegral = true;
+                    setAngle(angle);
+               }, this);
+     }
+
+
      public void setManualPower(double power) {
      pidController.reset();
      dbg_pidError = 0;
@@ -193,8 +210,12 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
      return ((deg % 360) + 360) % 360;
      }
 
-     private double readRawEncoderDeg() {
+     public double readRawEncoderDeg() {
      return wrap360((encoder.getVoltage() / RobotConstants.ENCODER_WRAP_VOLTAGE) * 360.0);
+     }
+
+     public double volts(){
+          return encoder.getVoltage();
      }
 
      private double readShiftedEncoderDeg(double rawDeg) {
@@ -210,6 +231,7 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
      zeroed = ((zeroed + 180) % 360 + 360) % 360 - 180;
      absEncoderDeg = zeroed;
      lastShiftedEncoderDeg = readShiftedEncoderDeg(raw);
+     lastRawEncoderDeg = raw;
      dbg_encoderRawDeg = raw;
      dbg_encoderAbsDeg = absEncoderDeg;
      }
@@ -221,9 +243,21 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
      double delta = shifted - lastShiftedEncoderDeg;
      if (delta > 180)  delta -= 360;
      if (delta < -180) delta += 360;
-     //accumulate in turret-frame; shifting the seam does not change the physical delta.
+
+     // Apply the measured 15-degree seam correction with the empirically selected sign.
+     // Crossing 318 -> 303 subtracts 15 degrees; crossing back adds it.
+     double seam = RobotConstants.ENCODER_SENSOR_SEAM_DEG;
+     double correction = RobotConstants.ENCODER_SENSOR_SEAM_CORRECTION_DEG;
+     if (lastRawEncoderDeg > seam && raw <= seam) {
+         delta -= correction;
+     } else if (lastRawEncoderDeg <= seam && raw > seam) {
+         delta += correction;
+     }
+
+     // Accumulate in turret-frame; shifting the ordinary 0/360 seam does not change the physical delta.
      absEncoderDeg += delta;
      lastShiftedEncoderDeg = shifted;
+     lastRawEncoderDeg = raw;
      dbg_encoderAbsDeg = absEncoderDeg;
      return absEncoderDeg;
      }
@@ -236,19 +270,17 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
      int kMax = (int) Math.floor((softMax - desiredTargetDeg) / 360.0);
 
      if (kMin <= kMax) {
-     double bestCandidate = desiredTargetDeg + 360.0 * kMin;
-     double bestDistance = Math.abs(bestCandidate - referenceDeg);
-
-     for (int k = kMin + 1; k <= kMax; k++) {
-     double candidate = desiredTargetDeg + 360.0 * k;
-     double distance = Math.abs(candidate - referenceDeg);
-     if (distance < bestDistance) {
-     bestCandidate = candidate;
-     bestDistance = distance;
-     }
-     }
-
-     return Range.clip(bestCandidate, softMin, softMax);
+         double bestCandidate = desiredTargetDeg + 360.0 * kMin;
+         double bestDistance = Math.abs(bestCandidate - referenceDeg);
+         for (int k = kMin + 1; k <= kMax; k++) {
+             double candidate = desiredTargetDeg + 360.0 * k;
+             double distance = Math.abs(candidate - referenceDeg);
+             if (distance < bestDistance) {
+                 bestCandidate = candidate;
+                 bestDistance = distance;
+             }
+         }
+         return Range.clip(bestCandidate, softMin, softMax);
      }
 
      return Range.clip(desiredTargetDeg, softMin, softMax);
@@ -315,6 +347,15 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
      setAngle(targetTurretAngle);
      }
 
+     updatePositionController(voltage);
+     }
+
+     /** Updates the position PID without changing the currently selected target. */
+     public void update() {
+     updatePositionController(12.0);
+     }
+
+     private void updatePositionController(double voltage) {
      //keep aiming through wire-range wraparounds by choosing a valid 360°-equivalent target before final clamp.
      targetAngle = remapTargetIntoSafeRange(targetAngle, currentCommandedAngle);
      dbg_clampedTargetTurretAngle = targetAngle - offsetDegrees;
@@ -332,7 +373,10 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
 
      double encoderDeg = readEncoderUnwrapped();
 
-     pidController.setGains(RobotConstants.TURRET_P, RobotConstants.TURRET_I,
+     double integralGain = useSetAngleIntegral
+             ? RobotConstants.TURRET_SET_ANGLE_I
+             : RobotConstants.TURRET_I;
+     pidController.setGains(RobotConstants.TURRET_P, integralGain,
      RobotConstants.TURRET_D, RobotConstants.TURRET_F);
      double pidOut = pidController.update(commandAngle, encoderDeg, voltage);
 
