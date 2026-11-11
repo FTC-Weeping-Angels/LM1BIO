@@ -41,6 +41,11 @@ public class Robot {
     }
 
     public void periodic() {
+        periodic(true);
+    }
+
+    /** Runs the robot updates, optionally leaving shooter motor control to the caller. */
+    public void periodic(boolean updateShooter) {
         if(loop.milliseconds() % 5 == 0) {
             hub.clearBulkCache();
         }
@@ -49,8 +54,10 @@ public class Robot {
         i.updateBallDetectionLed();
         t.update();
         s.periodic();
-        s.shooterspeed();
-        s.shooterspeedFAR();
+        if (updateShooter) {
+            s.shooterspeed();
+            s.shooterspeedFAR();
+        }
 
 
     }

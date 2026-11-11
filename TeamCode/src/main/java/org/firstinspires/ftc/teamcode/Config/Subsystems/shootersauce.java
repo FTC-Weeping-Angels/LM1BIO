@@ -24,7 +24,7 @@ public class shootersauce extends SubsystemBase {
     private Servo hood;
     private VoltageSensor voltageSensor;
     private PIDFController controller;
-    public static double P = 0.008, I = 0.000, kV = 0.00038, kS = 0.04, D = 0;
+    public static double P = 0.001, I = 0.000, kV = 0.0003655, kS = 0.085, D = 0.004;
     public static double P2 = 0.0;
 
     public static double runVoltage = 12.7;

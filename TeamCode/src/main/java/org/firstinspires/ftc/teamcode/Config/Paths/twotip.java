@@ -25,14 +25,15 @@ public class twotip {
     public final Pose startPose = p.of(55.7564, 7.4714, 180);
     private final Pose preloadtogarden = p.of(10.9, 7, 183);
     private final Pose preloadtogardenControl1 =p.of(50.3392, 10.2256, 0);
-    private final Pose gardentohpflower = p.of(35.5899, 118.9293, 90);
+    private final Pose gardentohpflower = p.of(46, 118, 90);
     private final Pose gardentohpflowerControl1 = p.of(28.826, 27.3092, 0);
-    private final Pose intakehpflower = p.of(46.675, 125.1717, 90);
+    private final Pose gardentohpflowerControl2 = p.of(18, 90, 0);
+    private final Pose intakehpflower = p.of(46.675, 125.1, 90);
     private final Pose intakehpflowerControl1 = p.of(47.7207, 120.7789, 0);
     private final Pose togardenflower = p.of(14, 47.4985, 180);
     private final Pose togardenflowerControl1 = p.of(18.1491, 85.8628, 0);
     private final Pose togardenflowerControl2 = p.of(36.9134, 38.1343, 0);
-    private final Pose depogardenflower = p.of(35.5899, 118.9293, 90);
+    private final Pose depogardenflower = p.of(35.5899, 120, 90);
     private final Pose park = p.of(15, 92.1, -90);
 
     public Path preloadtogarden() {
@@ -40,7 +41,7 @@ public class twotip {
     }
 
     public Path gardentoHPflower() {
-        return curve(preloadtogarden, gardentohpflowerControl1, gardentohpflower).linear(preloadtogarden, gardentohpflower);
+        return curve(preloadtogarden, gardentohpflowerControl1,gardentohpflowerControl2, gardentohpflower).linear(preloadtogarden, gardentohpflower);
     }
 
     public Path intakeHPflower() {

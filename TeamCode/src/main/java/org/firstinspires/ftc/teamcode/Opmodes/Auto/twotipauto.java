@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.seattlesolvers.solverslib.command.CommandScheduler;
 import com.seattlesolvers.solverslib.command.InstantCommand;
+import com.seattlesolvers.solverslib.command.ParallelCommandGroup;
 import com.seattlesolvers.solverslib.command.RunCommand;
 import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
 import com.seattlesolvers.solverslib.command.WaitCommand;
@@ -51,7 +52,7 @@ public class twotipauto extends OpModeCommand {
         scheduler = CommandScheduler.getInstance();
 
         scheduler.schedule(
-                new RunCommand(r::periodic),
+                new RunCommand(() -> r.periodic(false)),
                 new RunCommand(() -> {
                     if (shooterControlEnabled) {
                         shooter.shooterspeed();
@@ -63,44 +64,55 @@ public class twotipauto extends OpModeCommand {
                         new InstantCommand(() -> shooterControlEnabled = true),
                         r.t.setTurretAngle(-94),
                         r.i.flowerup(),
-                        r.s.sethood(0.75),
-                        r.s.setvelo(1240),
+                        r.i.nectarup(),
+                        r.s.sethood(0.775),
+                        r.s.setvelo(1225),
                         /// /
                         //TODO: TUNE CHARGEUP TIME
                         new WaitCommand(500),
                         r.i.transfer(),
+                        new WaitCommand(500),
+                        new ParallelCommandGroup(
+                                r.i.intakeUntilTopBall(),
+                                new FollowPath(r, paths.next()) // preload to garden pickup
+                        ),
                         new WaitCommand(200),
-                        r.i.intakeUntilTopBall(),
-
-
-
-                        new FollowPath(r, paths.next()),//intakegarden,
-                        new WaitCommand(100),
-                        r.t.setTurretAngle(-140),
+                        r.t.setTurretAngle(-148),
+                        r.s.setvelo(1215),
                         new FollowPath(r, paths.next()), //gotohptoshoot
-                        r.i.idle(),
+                        //r.i.idle(),
+                        r.s.sethood(0.815),
+
                         //shoot1spike
 
-                        new WaitCommand(200),
+                        new WaitCommand(300),
                         r.i.transfer(),
-                        new WaitCommand(800),
-                        r.i.intakeUntilTopBall(),
+                        new WaitCommand(900),
                         r.i.flowerdown(),
+                        shooter.setvelo(1200),
+                        r.s.sethood(0.81),
+                        new WaitCommand(400),
 
-                        new FollowPath(r, paths.next(),0.97),//intakehpflower
-                        shooter.setvelo(1225),
-                                r.t.setTurretAngle(-175),
-                        new WaitCommand(500),
+                        new ParallelCommandGroup(
+                                r.i.intakeUntilTopBall(),
+                                new FollowPath(r, paths.next(), 0.99) // intake HP flower
+                        ),
+
+                        r.t.setTurretAngle(-148),
+                        new WaitCommand(350),
                         r.i.transfer(),
                         new WaitCommand(400),
                         r.i.idle(),
 
 
-
-                        new FollowPath(r, paths.next(),.99), //intakegardenflower
-                        r.i.intakeUntilTopBall(),
+                        new ParallelCommandGroup(
+                                r.i.intakeUntilTopBall(),
+                                new FollowPath(r, paths.next(), .99) // intake garden flower
+                        ),
                         new WaitCommand(800),
-                        r.t.setTurretAngle(70),
+                        r.t.setTurretAngle(51.9),
+                        shooter.setvelo(1205),
+                        r.s.sethood(0.79),
                         new FollowPath(r, paths.next()), //shootgardenflower
                         // shoot
 

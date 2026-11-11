@@ -61,10 +61,10 @@ public class testingtele extends LinearOpMode {
     private Turret turret;
     private shootersauce shooter;
     private LookUpTable shooterTable;
-    private boolean shooterEnabled = false;
+    private boolean shooterEnabled = true;
     private boolean previousGamepad1Cross = false;
     private double shooterTargetVelocity = 0;
-    private double shooterVelocityOffset = 0;
+    private double shooterVelocityOffset = -5;
     private double hoodOffset = -0.001;
 
     ElapsedTime waitTime1 = new ElapsedTime();
@@ -117,7 +117,7 @@ public class testingtele extends LinearOpMode {
                 pinpoint.update();
             }
             if (pinpoint.getLoopTime() > 0) {
-                pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 55.7564, 7.4714, AngleUnit.DEGREES, 180));
+                pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 15, 92.1, AngleUnit.DEGREES, -90));
                 if (pinpointReady) {
                     pinpoint.update();
                 }
@@ -142,7 +142,7 @@ public class testingtele extends LinearOpMode {
                 servoStartupPhase = 1;
             } else if (servoStartupPhase == 1
                     && servoStartupTimer.milliseconds() >= SERVO_STARTUP_WAIT_MS) {
-                intake.setnectardown();
+                intake.getnectar().setPosition(0.2);
                 servoStartupTimer.reset();
                 servoStartupPhase = 2;
             } else if (servoStartupPhase == 2
@@ -228,7 +228,7 @@ public class testingtele extends LinearOpMode {
             drive.updateMotorPowers();
             // Right bumper always runs both motors. Right trigger stops transfer once topball is true.
             if (currentGamepad1.right_bumper) {
-                intake.set(0.7, 1, intake.UP);
+                intake.set(0.8, 0.75, intake.UP);
             } else if (currentGamepad1.right_trigger >= 0.5) {
                 if (!intake.topball().getState()) {
                     intake.set(1, 1);

@@ -21,7 +21,8 @@ import com.seattlesolvers.solverslib.command.SubsystemBase;
 
 @Config
 public class Intake extends SubsystemBase {
-    public static double TOP_BALL_TRANSFER_DELAY_MS = 1100;
+    public static double TOP_BALL_TRANSFER_DELAY_MS = 700;
+    public static double TOP_BALL_INTAKE_TIMEOUT_MS = 2500;
 
     private DcMotor intake1, intake2;
     private Servo blocker;
@@ -167,33 +168,38 @@ public class Intake extends SubsystemBase {
         return dropdown;
     }
 
-
+    public Servo getnectar() {
+        return nectar;
+    }
     public Command transfer(){ return new InstantCommand(() -> set(1,1,UP), this);
     }
 
     /**
      * Runs intake and transfer until the top-ball sensor reads true,
      * then keeps transfer running for TOP_BALL_TRANSFER_DELAY_MS before stopping it. Intake keeps
-     * running after normal completion. Insert directly into an autonomous sequence.
+     * running after normal completion. If the sensor never reads true, the command ends after
+     * TOP_BALL_INTAKE_TIMEOUT_MS so an autonomous sequence can continue.
      */
     public Command intakeUntilTopBall() {
         return new CommandBase() {
             private final ElapsedTime triggeredTimer = new ElapsedTime();
+            private final ElapsedTime intakeTimer = new ElapsedTime();
             private boolean topBallTriggered;
             {
                 addRequirements(Intake.this);
             }
             @Override
             public void initialize() {
+                intakeTimer.reset();
                 topBallTriggered = topball.getState();
                 if (topBallTriggered) {
                     triggeredTimer.reset();
                 }
-                set(1, 1, UP);
+                set(1,1, DOWN);
             }
             @Override
             public void execute() {
-                set(1, 1, UP);
+                set(1, 1, DOWN);
                 if (!topBallTriggered && topball.getState()) {
                     topBallTriggered = true;
                     triggeredTimer.reset();
@@ -201,8 +207,11 @@ public class Intake extends SubsystemBase {
             }
             @Override
             public boolean isFinished() {
-                return topBallTriggered
+                boolean postTriggerDelayElapsed = topBallTriggered
                         && triggeredTimer.milliseconds() >= TOP_BALL_TRANSFER_DELAY_MS;
+                boolean intakeTimedOut = !topBallTriggered
+                        && intakeTimer.milliseconds() >= TOP_BALL_INTAKE_TIMEOUT_MS;
+                return postTriggerDelayElapsed || intakeTimedOut;
             }
             @Override
             public void end(boolean interrupted) {
@@ -227,9 +236,9 @@ public class Intake extends SubsystemBase {
 
     public Command flowerup() { return new InstantCommand(() ->  getDropdown().setPosition(0), this);
     }
-    public Command nectardown() { return new InstantCommand(() -> nectardown(), this);
+    public Command nectardown() { return new InstantCommand(() -> getnectar().setPosition(0.2), this);
     }
-    public Command nectarup() { return new InstantCommand(() -> nectarup(), this);
+    public Command nectarup() { return new InstantCommand(() -> getnectar().setPosition(0.635), this);
     }
 
 

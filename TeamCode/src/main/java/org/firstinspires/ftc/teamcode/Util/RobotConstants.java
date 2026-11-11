@@ -36,7 +36,7 @@ public class RobotConstants {
 
     // Turret PID tuning
     public static double TURRET_P = 0.0032;
-    public static double TURRET_I = 0.047;
+    public static double TURRET_I = 0.0;//0.47
     public static double TURRET_SET_ANGLE_I = 0;
     public static double TURRET_D = 0.00047;
     public static double TURRET_F = 0.06;
@@ -85,7 +85,7 @@ public class RobotConstants {
 
     // Turret field targets (inches)
     public static double HP_HIVE_X = 64;
-    public static double HP_HIVE_Y = 87.5;
+    public static double HP_HIVE_Y = 83;
     public static double GARDEN_HIVE_X = 64;
     public static double GARDEN_HIVE_Y = 59;
 
