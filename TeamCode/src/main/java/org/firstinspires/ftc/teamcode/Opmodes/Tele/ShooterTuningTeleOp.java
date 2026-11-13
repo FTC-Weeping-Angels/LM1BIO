@@ -155,9 +155,9 @@ public class ShooterTuningTeleOp extends LinearOpMode {
 
                 // Gamepad 2 controls the intake and transfer independently or together.
                 if (gamepad1.left_bumper && gamepad1.right_bumper) {
-                    intake.set(1, 0.75, intake.UP);
+                    intake.set(1, 0.6, intake.UP);
                 } else if (gamepad1.left_bumper) {
-                    intake.set(0.6, 1, intake.UP);
+                    intake.set(1, 0.7, intake.UP);
                 } else if (gamepad1.right_bumper) {
                     intake.set(1, 1);
                 } else {

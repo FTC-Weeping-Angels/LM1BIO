@@ -30,7 +30,6 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
 
 
      private boolean isTracking = false;
-     private boolean useSetAngleIntegral = false;
 
      private double targetAngle = 0;
      private double currentCommandedAngle = 0;
@@ -104,7 +103,6 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
 
      public void startTrack(){
      isTracking = true;
-     useSetAngleIntegral = false;
      }
      public void stopTrack(){
      isTracking = false;
@@ -188,8 +186,6 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
      public Command setTurretAngle(double angle) {
                return new InstantCommand(() -> {
                     stopTrack();
-                    pidController.reset();
-                    useSetAngleIntegral = true;
                     setAngle(angle);
                }, this);
      }
@@ -373,10 +369,7 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
 
      double encoderDeg = readEncoderUnwrapped();
 
-     double integralGain = useSetAngleIntegral
-             ? RobotConstants.TURRET_SET_ANGLE_I
-             : RobotConstants.TURRET_I;
-     pidController.setGains(RobotConstants.TURRET_P, integralGain,
+     pidController.setGains(RobotConstants.TURRET_P, RobotConstants.TURRET_I,
      RobotConstants.TURRET_D, RobotConstants.TURRET_F);
      double pidOut = pidController.update(commandAngle, encoderDeg, voltage);
 

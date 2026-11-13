@@ -80,7 +80,7 @@ public class testingtele extends LinearOpMode {
     private boolean turretTargetButtonPressed = false;
     private boolean previousGamepad2LeftBumper = false;
     private boolean previousGamepad2RightBumper = false;
-    private boolean turretEnabled = true;
+    private boolean turretEnabled = false;
     private boolean previousGamepad1Triangle = false;
     @Override
     public void runOpMode() {
