@@ -18,6 +18,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Intake;
+import org.firstinspires.ftc.teamcode.Config.Subsystems.Localizer;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.shootersauce;
 import org.firstinspires.ftc.teamcode.Control.LookUpTable;
@@ -51,8 +52,8 @@ public class testingtele extends LinearOpMode {
         }
     }
 
-    private GoBildaPinpointDriver pinpoint;
-//    private double appliedPinpointXOffsetIn = Double.NaN;
+    private Localizer localizer;
+    //    private double appliedPinpointXOffsetIn = Double.NaN;
 //    private double appliedPinpointYOffsetIn = Double.NaN;
     public static GoBildaPinpointDriver.EncoderDirection yDirection, xDirection;
     public boolean pinpointReady = false;
@@ -94,10 +95,7 @@ public class testingtele extends LinearOpMode {
         shooterTable = new LookUpTable();
         FtcDashboard dashboard = FtcDashboard.getInstance();
 
-        pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
-        pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.REVERSED, GoBildaPinpointDriver.EncoderDirection.REVERSED);
-        pinpoint.setOffsets(3.1,-6.9,DistanceUnit.INCH);
+        localizer = new Localizer(hardwareMap);
 
         Gamepad currentGamepad1 = new Gamepad();
         Gamepad currentGamepad2 = new Gamepad();
@@ -111,24 +109,13 @@ public class testingtele extends LinearOpMode {
         while (!opModeIsActive() && opModeInInit() ) {
 
 
-            if (!pinpointReady) {
-                pinpoint.resetPosAndIMU();
-
-                pinpoint.update();
-            }
-            if (pinpoint.getLoopTime() > 0) {
-                pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 15, 92.1, AngleUnit.DEGREES, -90));
-                if (pinpointReady) {
-                    pinpoint.update();
-                }
-                pinpointReady = true;
-            }
+            localizer.initLoop();
 
             // shooter.sethoodPosition(0.5);
 
         }
 
-       // intake.setdroppos(0.0);
+        // intake.setdroppos(0.0);
         telemetry.addData("Status", "Ready");
         telemetry.update();
 
@@ -153,11 +140,11 @@ public class testingtele extends LinearOpMode {
 
             looptimer.reset();
             if(currentGamepad1.square && !previousGamepad1.square){
-                pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 63, 133,AngleUnit.RADIANS, Math.toRadians(-90)));
+                localizer.setPose(63, 133, Math.toRadians(-90));
             }
 
             if(currentGamepad1.circle && !previousGamepad1.circle){
-                pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 59.5, 8.2, AngleUnit.RADIANS, Math.toRadians(90)));
+                localizer.setPose(59.5, 8.2, Math.toRadians(90));
             }
 
 
@@ -272,10 +259,10 @@ public class testingtele extends LinearOpMode {
             telemetry.addData("startup servo sequence phase", servoStartupPhase);
 
 
-            double heading = pinpoint.getHeading(AngleUnit.RADIANS);
-            double angularVelocity = pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.RADIANS);
-            xPos = pinpoint.getPosX(DistanceUnit.INCH);
-            yPos = pinpoint.getPosY(DistanceUnit.INCH);
+            double heading = localizer.getHeading();
+            double angularVelocity = localizer.getAngularVelocity();
+            xPos = localizer.getX();
+            yPos = localizer.getY();
             double dashboardX = xPos - 72.0;
             double dashboardY = yPos - 72.0;
             TelemetryPacket dashboardPacket = new TelemetryPacket();
@@ -363,7 +350,7 @@ public class testingtele extends LinearOpMode {
             telemetry.addData("shooter PID P/I, kV/kS", "%.5f / %.5f, %.6f / %.5f",
                     shootersauce.P, shootersauce.I, shootersauce.kV, shootersauce.kS);
             telemetry.update();
-            pinpoint.update();
+            localizer.update();
 
             looptime = looptimer.milliseconds();
 
