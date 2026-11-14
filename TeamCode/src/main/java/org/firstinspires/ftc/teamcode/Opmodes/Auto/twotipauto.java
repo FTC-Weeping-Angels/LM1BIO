@@ -62,7 +62,7 @@ public class twotipauto extends OpModeCommand {
 
                         shooter.setvelo(SHOOTER_TARGET_VELOCITY_TICKS_PER_SEC),
                         new InstantCommand(() -> shooterControlEnabled = true),
-                        r.t.setTurretAngle(-94),
+                        r.t.autoTurretAngle(-94),
                         r.i.flowerup(),
                         r.i.nectarup(),
                         r.s.sethood(0.775),
@@ -77,7 +77,7 @@ public class twotipauto extends OpModeCommand {
                                 new FollowPath(r, paths.next()) // preload to garden pickup
                         ),
                         new WaitCommand(200),
-                        r.t.setTurretAngle(-148),
+                        r.t.autoTurretAngle(-148),
                         r.s.setvelo(1215),
                         new FollowPath(r, paths.next()), //gotohptoshoot
                         //r.i.idle(),
@@ -98,7 +98,7 @@ public class twotipauto extends OpModeCommand {
                                 new FollowPath(r, paths.next(), 0.99) // intake HP flower
                         ),
 
-                        r.t.setTurretAngle(-148),
+                        r.t.autoTurretAngle(-148),
                         new WaitCommand(350),
                         r.i.transfer(),
                         new WaitCommand(400),
@@ -110,7 +110,7 @@ public class twotipauto extends OpModeCommand {
                                 new FollowPath(r, paths.next(), .99) // intake garden flower
                         ),
                         new WaitCommand(800),
-                        r.t.setTurretAngle(51.9),
+                        r.t.autoTurretAngle(51.9),
                         shooter.setvelo(1205),
                         r.s.sethood(0.79),
                         new FollowPath(r, paths.next()), //shootgardenflower
@@ -120,7 +120,7 @@ public class twotipauto extends OpModeCommand {
                         r.i.transfer(),
                         new WaitCommand(600),
 
-                        r.t.setTurretAngle(0),
+                        r.t.autoTurretAngle(0),
                         r.i.idle(),
                         r.i.nectardown(),
                         new FollowPath(r, paths.next()), //park

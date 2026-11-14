@@ -32,7 +32,7 @@ public class Robot {
         f = Constants.create(h);
         s = new shootersauce(h);
         i = new Intake(h);
-        t = new Turret(h,0);
+        t = new Turret(h, false);
 
         hub = h.getAll(LynxModule.class).get(0);
         hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);

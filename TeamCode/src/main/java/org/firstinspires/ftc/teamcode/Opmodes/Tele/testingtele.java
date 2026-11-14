@@ -15,7 +15,6 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
-import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Intake;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
@@ -33,23 +32,9 @@ public class testingtele extends LinearOpMode {
     private static final double SERVO_STARTUP_WAIT_MS = 250.0;
     private static final double HOOD_ADJUST_STEP = 0.01;
     private static final double HOOD_TRIGGER_THRESHOLD = 0.5;
+    private static final double TURRET_AIM_OFFSET_STEP_DEG = 1.0;
     public static double PINPOINT_X_OFFSET_IN = 3.1;
     public static double PINPOINT_Y_OFFSET_IN = -6.9;
-
-    private enum TurretTarget {
-        HP_HIVE("HP Hive", RobotConstants.HP_HIVE_X, RobotConstants.HP_HIVE_Y),
-        GARDEN_HIVE("Garden Hive", RobotConstants.GARDEN_HIVE_X, RobotConstants.GARDEN_HIVE_Y);
-
-        final String label;
-        final double x;
-        final double y;
-
-        TurretTarget(String label, double x, double y) {
-            this.label = label;
-            this.x = x;
-            this.y = y;
-        }
-    }
 
     private GoBildaPinpointDriver pinpoint;
 //    private double appliedPinpointXOffsetIn = Double.NaN;
@@ -76,7 +61,6 @@ public class testingtele extends LinearOpMode {
 
     public double xPos, yPos,meters;
     private boolean isDpadDownPressed = false, isBPressed = false, isAPressed = false, isDpadUpPressed = false, shootingMode = true, turrettrack = true, close = true, turretIncrPressed = false,shooterIncrPressed = false;
-    private TurretTarget turretTarget = TurretTarget.HP_HIVE;
     private boolean turretTargetButtonPressed = false;
     private boolean previousGamepad2LeftBumper = false;
     private boolean previousGamepad2RightBumper = false;
@@ -88,8 +72,9 @@ public class testingtele extends LinearOpMode {
         this.drive = new Drivetrain();
         drive.init(hardwareMap);
         this.intake = new Intake(hardwareMap);
-        turret = new Turret(hardwareMap, 0);
-        turret.startTrack();
+        turret = new Turret(hardwareMap, true);
+        turret.setMode(Turret.Mode.fixed);
+        turret.setTargetDegrees(Turret.MANUAL_TARGET_ANGLE_DEG);
         shooter = new shootersauce(hardwareMap);
         shooterTable = new LookUpTable();
         FtcDashboard dashboard = FtcDashboard.getInstance();
@@ -180,11 +165,10 @@ public class testingtele extends LinearOpMode {
             if (currentGamepad1.triangle && !previousGamepad1Triangle) {
                 turretEnabled = !turretEnabled;
                 if (turretEnabled) {
-                    turret.startTrack();
+                    turret.setMode(Turret.Mode.odo);
                 } else {
-                    turret.stopTrack();
-                    // setAngle adds the current offset, so cancel it to command exactly 0 degrees.
-                    turret.setAngle(-turret.getOffsetDegrees());
+                    turret.setMode(Turret.Mode.fixed);
+                    turret.setTargetDegrees(0);
                 }
             }
             previousGamepad1Triangle = currentGamepad1.triangle;
@@ -197,10 +181,10 @@ public class testingtele extends LinearOpMode {
 
             // Gamepad 2 bumpers adjust the turret aim offset by one degree per press.
             if (currentGamepad2.left_bumper && !previousGamepad2LeftBumper) {
-                turret.addOffSetDegrees(-1.0);
+                turret.adjustAimOffsetDeg(-TURRET_AIM_OFFSET_STEP_DEG);
             }
             if (currentGamepad2.right_bumper && !previousGamepad2RightBumper) {
-                turret.addOffSetDegrees(1.0);
+                turret.adjustAimOffsetDeg(TURRET_AIM_OFFSET_STEP_DEG);
             }
             if (currentGamepad2.dpad_up && !previousGamepad2.dpad_up) {
                 shooterVelocityOffset += SHOOTER_VELOCITY_ADJUST_STEP;
@@ -261,19 +245,12 @@ public class testingtele extends LinearOpMode {
             }
 
 
-            telemetry.addData("pose x", xPos);
-            telemetry.addData("pose y", yPos);
-            telemetry.addData("Pinpoint X/Y offsets (in)", "%.4f / %.4f",
-                    PINPOINT_X_OFFSET_IN, PINPOINT_Y_OFFSET_IN);
+
             telemetry.addData("droppos", intake.getDropdown().getPosition());
             telemetry.addData("topball raw state", intake.topball().getState());
             telemetry.addData("stopperpos", intake.getstopper().getPosition());
-            telemetry.addData("nectar position (G2 left/right)", intake.getNectarPosition());
-            telemetry.addData("startup servo sequence phase", servoStartupPhase);
-
 
             double heading = pinpoint.getHeading(AngleUnit.RADIANS);
-            double angularVelocity = pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.RADIANS);
             xPos = pinpoint.getPosX(DistanceUnit.INCH);
             yPos = pinpoint.getPosY(DistanceUnit.INCH);
             double dashboardX = xPos - 72.0;
@@ -297,17 +274,15 @@ public class testingtele extends LinearOpMode {
                             RobotConstants.GARDEN_HIVE_Y - 72.0, 3);
             dashboard.sendTelemetryPacket(dashboardPacket);
 
-            if (yPos < 70.75) {
-                turretTarget = TurretTarget.GARDEN_HIVE;
-            } else {
-                turretTarget = TurretTarget.HP_HIVE;
-            }
+            boolean targetingHpHive = xPos <= 60.0;
+            turret.setTargetingHpHive(targetingHpHive);
+            turret.setPose(new Pair<>(xPos, yPos), Math.toDegrees(heading));
             if (!turretEnabled) {
-                turret.setManualTargetAngle(Turret.MANUAL_TARGET_ANGLE_DEG);
+                turret.setTargetDegrees(Turret.MANUAL_TARGET_ANGLE_DEG);
             }
-            turret.update(turretTarget.x - xPos, turretTarget.y - yPos, heading, angularVelocity);
+            turret.update();
 
-            distanceINCH = Math.hypot(turretTarget.x - xPos, turretTarget.y - yPos);
+            distanceINCH = turret.distanceToGoal(xPos, yPos);
             double lookupHoodPosition = shooterTable.getHood(distanceINCH);
             double appliedHoodPosition = Range.clip(lookupHoodPosition + hoodOffset, 0.0, 1.0);
             shooter.sethoodPosition(appliedHoodPosition);
@@ -326,38 +301,23 @@ public class testingtele extends LinearOpMode {
             }
             // Telemetry
             telemetry.addData("loop time (ms)", looptime);
-            telemetry.addData("pose x", xPos);
-            telemetry.addData("pose y", yPos);
-            telemetry.addData("heading", Math.toDegrees(heading));
             telemetry.addData("turret", turretEnabled ? "ON" : "OFF (target 0 deg)");
-            telemetry.addData("elcvolts", turret.volts());
-            telemetry.addData("rawencoderdegrees: ", turret.readRawEncoderDeg());
-
-
-
             if (!turretEnabled) {
                 telemetry.addData("manual turret angle (deg)", Turret.MANUAL_TARGET_ANGLE_DEG);
             }
-            telemetry.addData("turret target (y < 70.75 selects Garden Hive)", turretTarget.label);
-            telemetry.addData("turret encoder (deg)", turret.getCurrentAngle());
+            telemetry.addData("turret target (x > 60 selects Garden Hive)", turret.getTargetName());
             telemetry.addData("turret target angle (deg)", turret.getTargetAngle());
-            telemetry.addData("turret offset (deg)", turret.getOffsetDegrees());
-            telemetry.addData("turret PID error (deg)", turret.dbg_pidError);
-            telemetry.addData("turret PID output", turret.dbg_pidOutput);
-            telemetry.addData("turret commanded power", turret.dbg_commandedPower);
-            telemetry.addData("turret PID P/I/D/F", "%.4f / %.4f / %.4f / %.4f",
-                    RobotConstants.TURRET_P, RobotConstants.TURRET_I,
-                    RobotConstants.TURRET_D, RobotConstants.TURRET_F);
+            telemetry.addData("turret calculated position angle (deg)",
+                    turret.getCalculatedAngleByPosition());
+            telemetry.addData("turret servo position", turret.getServoPosition());
+            telemetry.addData("turret aim offset (G2 bumpers)", "%.1f deg",
+                    turret.getAimOffsetDeg());
             telemetry.addData("distance from goal (in)", distanceINCH);
             telemetry.addData("shooter (gamepad 1 cross)", shooterEnabled ? "ON" : "OFF");
             telemetry.addData("lookup shooter velocity target", shooterTable.getRPM(distanceINCH));
             telemetry.addData("shooter velocity offset (G2 dpad up/down)",
                     "%+.0f ticks/s", shooterVelocityOffset);
             telemetry.addData("adjusted shooter velocity target", shooterTargetVelocity);
-            telemetry.addData("hood controls", "G2 LT: -%.2f / RT: +%.2f per press",
-                    HOOD_ADJUST_STEP, HOOD_ADJUST_STEP);
-            telemetry.addData("lookup hood position", lookupHoodPosition);
-            telemetry.addData("hood trim", "%+.3f", hoodOffset);
             telemetry.addData("applied hood position", "%.3f", appliedHoodPosition);
             telemetry.addData("measured shooter velocity", shooter.getbottomshooter().getVelocity());
             telemetry.addData("shooter PID P/I, kV/kS", "%.5f / %.5f, %.6f / %.5f",
