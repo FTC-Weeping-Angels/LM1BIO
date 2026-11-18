@@ -22,7 +22,7 @@ public class RobotConstants {
 
     public static double TURRET_ANG_VEL_LEAD_SEC = 0.02;
 
-    // Turret Physical Offset (Inches)
+    // Turret Physical Offset (Inches): robot-relative mechanical offsets, NOT field coordinates.
     public static double TURRET_X_OFFSET = 0;
     public static double TURRET_Y_OFFSET = -0.19685;
 
@@ -83,7 +83,8 @@ public class RobotConstants {
     public static double  BEAM_SEQUENCE_TIMEOUT_MS = 130; //old 400  // beam1/2 must have triggered within this window before beam3 trailing edge counts
     public static int     TARGET_BALL_COUNT = 3;           // used for LED gradient scaling
 
-    // Turret field targets (inches)
+    // Turret field targets: PEDRO coordinates (inches, origin bottom-left, +X right, +Y up).
+    // Consumed directly by Turret and compared against Pedro/Pinpoint poses; never convert again.
     public static double HP_HIVE_X = 64;
     public static double HP_HIVE_Y = 83;
     public static double GARDEN_HIVE_X = 64;
@@ -108,7 +109,8 @@ public class RobotConstants {
     // Telemetry
     public static boolean TELEMETRY_ON_START = true;
 
-    // Gate Alignment
+    // Gate Alignment. Headings are Pedro headings: degrees, 0 = +X, CCW positive.
+    // TODO(verify on field): confirm red/blue gate and park values were measured in Pedro, not FTC, frame.
     public static double GATE_HEADING_RED_DEG  = 25.7831;
     public static double GATE_HEADING_BLUE_DEG = 180 - 25.7831; // 154.2169
 

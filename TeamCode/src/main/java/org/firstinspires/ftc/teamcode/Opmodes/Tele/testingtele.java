@@ -37,6 +37,8 @@ public class testingtele extends LinearOpMode {
     public static double PINPOINT_X_OFFSET_IN = 3.1;
     public static double PINPOINT_Y_OFFSET_IN = -6.9;
 
+    private static final double HIVE_SELECTION_Y_IN = 70.75; // matches ShooterTuningTeleOp
+    private static final double DASHBOARD_CENTER_IN = 70.75; // Pedro -> Dashboard display offset
     private Localizer localizer;
     //    private double appliedPinpointXOffsetIn = Double.NaN;
 //    private double appliedPinpointYOffsetIn = Double.NaN;
@@ -241,8 +243,10 @@ public class testingtele extends LinearOpMode {
             double angularVelocity = localizer.getAngularVelocity();
             xPos = localizer.getX();
             yPos = localizer.getY();
-            double dashboardX = xPos - 72.0;
-            double dashboardY = yPos - 72.0;
+            // Dashboard display only: translate Pedro (origin bottom-left) to Dashboard's field-centered
+            // origin. Axes already agree (+X right, +Y up), so no rotation. Localization stays in Pedro.
+            double dashboardX = xPos - DASHBOARD_CENTER_IN;
+            double dashboardY = yPos - DASHBOARD_CENTER_IN;
             TelemetryPacket dashboardPacket = new TelemetryPacket();
             dashboardPacket.put("Pinpoint X (in)", xPos);
             dashboardPacket.put("Pinpoint Y (in)", yPos);
@@ -255,14 +259,15 @@ public class testingtele extends LinearOpMode {
                             dashboardX + 8 * Math.cos(heading),
                             dashboardY + 8 * Math.sin(heading))
                     .setStroke("#FF5555")
-                    .strokeCircle(RobotConstants.HP_HIVE_X - 72.0,
-                            RobotConstants.HP_HIVE_Y - 72.0, 3)
+                    .strokeCircle(RobotConstants.HP_HIVE_X - DASHBOARD_CENTER_IN,
+                            RobotConstants.HP_HIVE_Y - DASHBOARD_CENTER_IN, 3)
                     .setStroke("#55FF55")
-                    .strokeCircle(RobotConstants.GARDEN_HIVE_X - 72.0,
-                            RobotConstants.GARDEN_HIVE_Y - 72.0, 3);
+                    .strokeCircle(RobotConstants.GARDEN_HIVE_X - DASHBOARD_CENTER_IN,
+                            RobotConstants.GARDEN_HIVE_Y - DASHBOARD_CENTER_IN, 3);
             dashboard.sendTelemetryPacket(dashboardPacket);
 
-            boolean targetingHpHive = xPos <= 60.0;
+            // Pedro field centerline: hives share X=64; Garden (y=59) below, HP (y=83) above.
+            boolean targetingHpHive = yPos >= HIVE_SELECTION_Y_IN;
             turret.setTargetingHpHive(targetingHpHive);
             turret.setPose(new Pair<>(xPos, yPos), Math.toDegrees(heading));
             if (!turretEnabled) {
@@ -293,7 +298,7 @@ public class testingtele extends LinearOpMode {
             if (!turretEnabled) {
                 telemetry.addData("manual turret angle (deg)", Turret.MANUAL_TARGET_ANGLE_DEG);
             }
-            telemetry.addData("turret target (x > 60 selects Garden Hive)", turret.getTargetName());
+            telemetry.addData("turret target (y < 70.75 selects Garden Hive)", turret.getTargetName());
             telemetry.addData("turret target angle (deg)", turret.getTargetAngle());
             telemetry.addData("turret calculated position angle (deg)",
                     turret.getCalculatedAngleByPosition());

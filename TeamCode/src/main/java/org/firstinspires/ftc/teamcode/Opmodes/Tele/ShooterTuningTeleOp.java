@@ -2,16 +2,13 @@ package org.firstinspires.ftc.teamcode.Opmodes.Tele;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
-import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
+import org.firstinspires.ftc.teamcode.Config.Subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.shootersauce;
@@ -26,7 +23,7 @@ public class ShooterTuningTeleOp extends LinearOpMode {
     private static final double MAX_TEST_VELOCITY_TICKS_PER_SEC = 5200.0;
     private static final double MIN_TEST_HOOD_POSITION = 0.54;
     private static final double MAX_TEST_HOOD_POSITION = 0.99;
-    private static final double HIVE_SELECTION_Y_IN = 70.75;
+    private static final double HIVE_SELECTION_Y_IN = 70.75; // Pedro field centerline; hives share X=64, differ in Y
 
     @Override
     public void runOpMode() {
@@ -34,11 +31,8 @@ public class ShooterTuningTeleOp extends LinearOpMode {
         drive.init(hardwareMap);
         shootersauce shooter = new shootersauce(hardwareMap);
         Intake intake = new Intake(hardwareMap);
-        GoBildaPinpointDriver pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
-        pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.REVERSED,
-                GoBildaPinpointDriver.EncoderDirection.REVERSED);
-        pinpoint.setOffsets(3.1206007829801305, -5.435134407103531, DistanceUnit.INCH);
+        // Shared Localizer: same Pinpoint config as pedro/Constants.java, Pedro-frame poses.
+        Localizer localizer = new Localizer(hardwareMap);
         double targetVelocity = Range.clip(RobotConstants.TEST_SHOOTER_RPM,
                 0, MAX_TEST_VELOCITY_TICKS_PER_SEC);
         double targetHood = Range.clip(RobotConstants.TEST_HOOD_POSITION,
@@ -58,15 +52,9 @@ public class ShooterTuningTeleOp extends LinearOpMode {
         telemetry.addLine("G2 LB/RB: intake/transfer controls");
         telemetry.update();
 
-        // Initialize the Pinpoint pose using the same starting pose as testingtele.
-        pinpoint.resetPosAndIMU();
-        while (opModeInInit() && !isStopRequested()) {
-            pinpoint.update();
-            if (pinpoint.getLoopTime() > 0) {
-                pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 71, 38,
-                        AngleUnit.DEGREES, 91));
-                break;
-            }
+        // Same start pose as testingtele (Localizer.START_*, Pedro frame), assigned once.
+        while (opModeInInit() && !isStopRequested() && !localizer.pinpointReady) {
+            localizer.initLoop();
             idle();
         }
         waitForStart();
@@ -82,8 +70,7 @@ public class ShooterTuningTeleOp extends LinearOpMode {
                 // Match testingtele's field relocation presets, on gamepad 2 to
                 // keep gamepad 1 Square/Circle available for fine velocity tuning.
                 if (current.right_stick_button && !previous.right_stick_button) {
-                    pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 12, 106,
-                            AngleUnit.RADIANS, 0));
+                    localizer.setPose(12, 106, 0); // Pedro frame
                 }
 
                 drive.Speed = gamepad1.left_stick_y;
@@ -95,10 +82,10 @@ public class ShooterTuningTeleOp extends LinearOpMode {
                 drive.rightRearPower = Range.clip(drive.Speed - drive.Strafe - drive.Turn, -1, 1);
                 drive.updateMotorPowers();
 
-                pinpoint.update();
-                double robotX = pinpoint.getPosX(DistanceUnit.INCH);
-                double robotY = pinpoint.getPosY(DistanceUnit.INCH);
-                double headingDegrees = pinpoint.getHeading(AngleUnit.DEGREES);
+                localizer.update();
+                double robotX = localizer.getX();   // Pedro inches
+                double robotY = localizer.getY();
+                double headingDegrees = Math.toDegrees(localizer.getHeading());
                 double hpHiveDistance = Math.hypot(
                         RobotConstants.HP_HIVE_X - robotX,
                         RobotConstants.HP_HIVE_Y - robotY);
@@ -178,7 +165,7 @@ public class ShooterTuningTeleOp extends LinearOpMode {
                 telemetry.addData("Applied hood position", "%.3f", shooter.gethood().getPosition());
                 telemetry.addData("Pinpoint pose", "x %.1f, y %.1f in, heading %.1f deg",
                         robotX, robotY, headingDegrees);
-                telemetry.addData("Pinpoint relocation", "G2 Square: (134, 12, 0 deg) | Circle: (12, 106, 0 deg)");
+                telemetry.addData("Pinpoint relocation", "G1 right stick button: (12, 106, 0 deg) Pedro");
                 telemetry.addData("Selected hive", "%s (y < %.2f selects Garden)",
                         selectedHive, HIVE_SELECTION_Y_IN);
                 telemetry.addData("Distance to selected hive", "%.1f in", selectedHiveDistance);

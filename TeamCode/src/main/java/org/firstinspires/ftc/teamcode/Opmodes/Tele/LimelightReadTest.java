@@ -4,9 +4,9 @@ import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
+import com.pedropathing.math.Pose;
+
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
 
@@ -53,15 +53,22 @@ public class LimelightReadTest extends LinearOpMode {
             turret.setTargetDegrees(0);
             turret.update();
 
-            telemetry.addData("Pinpoint x (in)", "%.2f", localizer.getX());
-            telemetry.addData("Pinpoint y (in)", "%.2f", localizer.getY());
-            telemetry.addData("Pinpoint heading (deg)", "%.2f", Math.toDegrees(localizer.getHeading()));
+            // Everything below is in the Pedro frame (inches, heading in degrees CCW from +X).
+            Pose pp = localizer.getPose();
+            telemetry.addData("Pinpoint x (in)", "%.2f", pp.x());
+            telemetry.addData("Pinpoint y (in)", "%.2f", pp.y());
+            telemetry.addData("Pinpoint heading (deg)", "%.2f", Math.toDegrees(pp.heading()));
 
-            Pose2D ll = localizer.getLimelightPose();
+            Pose ll = localizer.getLimelightPose();
             if (ll != null) {
-                telemetry.addData("Limelight x (in)", "%.2f", ll.getX(DistanceUnit.INCH));
-                telemetry.addData("Limelight y (in)", "%.2f", ll.getY(DistanceUnit.INCH));
-                telemetry.addData("Limelight heading (deg)", "%.2f", ll.getHeading(AngleUnit.DEGREES));
+                double llHeadingDeg = Math.toDegrees(ll.heading());
+                telemetry.addData("Limelight x (in)", "%.2f", ll.x());
+                telemetry.addData("Limelight y (in)", "%.2f", ll.y());
+                telemetry.addData("Limelight heading (deg)", "%.2f", llHeadingDeg);
+                telemetry.addData("dX (LL - Pinpoint, in)", "%.2f", ll.x() - pp.x());
+                telemetry.addData("dY (LL - Pinpoint, in)", "%.2f", ll.y() - pp.y());
+                telemetry.addData("dHeading (LL - Pinpoint, deg)", "%.2f",
+                        AngleUnit.normalizeDegrees(llHeadingDeg - Math.toDegrees(pp.heading())));
             } else {
                 telemetry.addData("Limelight", "no valid tags");
             }
