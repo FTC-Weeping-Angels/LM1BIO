@@ -3,7 +3,9 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.seattlesolvers.solverslib.geometry.Pose2d;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
@@ -11,8 +13,26 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
+import org.firstinspires.ftc.teamcode.Util.CustomMaths;
 
+/**
+ * Field frame: PedroPathing (origin bottom-left, +X right, +Y up, heading 0 = +X, CCW positive,
+ * inches, radians).
+ * <ul>
+ *   <li>Pinpoint is read and written in Pedro coordinates directly (no conversion).</li>
+ *   <li>Limelight reports in the FTC centered field frame; it is converted to Pedro exactly once,
+ *       here, via {@link CustomMaths#fieldToPedro}. Everything that leaves this class is Pedro.</li>
+ * </ul>
+ * Pinpoint hardware config must stay identical to pedro/Constants.java localizerConfig.
+ */
 public class Localizer {
+    // Start pose in Pedro coordinates (inches, degrees).
+    public static final double START_X_IN = 15, START_Y_IN = 92.1, START_HEADING_DEG = -90;
+
+    private final CustomMaths maths = new CustomMaths();
+    private boolean startPoseSet = false;
+    private boolean pinpointReset = false;
+
     private GoBildaPinpointDriver pinpoint;
     private Limelight3A limelight;
     public boolean pinpointReady = false;
@@ -34,17 +54,17 @@ public class Localizer {
         limelight.pause();
     }
 
+    /** Call every init-loop iteration. Resets Pinpoint once and assigns the start pose once. */
     public void initLoop() {
-        if (!pinpointReady) {
+        if (!pinpointReset) {
             pinpoint.resetPosAndIMU();
-
-            pinpoint.update();
+            pinpointReset = true;
         }
-        if (pinpoint.getLoopTime() > 0) {
-            pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 15, 92.1, AngleUnit.DEGREES, -90));
-            if (pinpointReady) {
-                pinpoint.update();
-            }
+        pinpoint.update();
+        if (!startPoseSet && pinpoint.getLoopTime() > 0) {
+            setPose(START_X_IN, START_Y_IN, Math.toRadians(START_HEADING_DEG)); // Pedro frame
+            pinpoint.update();
+            startPoseSet = true;
             pinpointReady = true;
         }
     }
@@ -53,6 +73,7 @@ public class Localizer {
         pinpoint.update();
     }
 
+    /** Pose inputs are Pedro coordinates: inches, radians. */
     public void setPose(double x, double y, double headingRad) {
         pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, x, y, AngleUnit.RADIANS, headingRad));
     }
@@ -61,33 +82,18 @@ public class Localizer {
         camX = x; camY = y; camYaw = yaw;
     }
 
-    public boolean relocalize() {
-        double heading = getHeading();
-        limelight.updateRobotOrientation(Math.toDegrees(heading) + camYaw);
-
-        LLResult result = limelight.getLatestResult();
-        if (result == null || !result.isValid() || result.getPipelineIndex() != currentPipeline
-                || result.getBotposeTagCount() == 0 || result.getStaleness() > 100) {
-            return false;
-        }
-
-        Pose3D botpose = result.getBotpose_MT2();
-        if (botpose == null) return false;
-
-        Position pos = botpose.getPosition().toUnit(DistanceUnit.INCH);
-
-        double c = Math.cos(heading), s = Math.sin(heading);
-        setPose(pos.x - (camX * c - camY * s), pos.y - (camX * s + camY * c), heading);
-        return true;
+    /** Limelight's expected field heading (FTC centered frame) in degrees, from Pedro heading. */
+    private double limelightFieldHeadingDeg() {
+        Pose2d ftc = maths.pedroToField(new Pose2d(0, 0, getHeading()));
+        return AngleUnit.normalizeDegrees(Math.toDegrees(ftc.getHeading()));
     }
 
-    public Pose2D getLimelightPose() {
-        if (!limelightActive) {
-            limelight.start();
-            limelightActive = true;
-        }
-        double heading = getHeading();
-        limelight.updateRobotOrientation(Math.toDegrees(heading) + camYaw);
+    /**
+     * Latest valid Limelight measurement, converted to Pedro (inches, radians), or null.
+     * Heading comes from MT1 (independent of Pinpoint); position from MT2.
+     */
+    private Pose readLimelightPedro() {
+        limelight.updateRobotOrientation(limelightFieldHeadingDeg() + camYaw);
 
         LLResult result = limelight.getLatestResult();
         if (result == null || !result.isValid() || result.getPipelineIndex() != currentPipeline
@@ -99,13 +105,42 @@ public class Localizer {
         Pose3D mt1 = result.getBotpose();
         if (mt2 == null || mt1 == null) return null;
 
+        // 1. position in inches (FTC SDK unit conversion), FTC centered field frame
         Position pos = mt2.getPosition().toUnit(DistanceUnit.INCH);
 
-        double c = Math.cos(heading), s = Math.sin(heading);
+        // 2. camera mounting correction, in the FTC frame (camX/camY/camYaw default to 0; leave at 0
+        //    if the camera pose is already configured in the Limelight UI, or it is applied twice)
+        double ftcHeadingRad = Math.toRadians(limelightFieldHeadingDeg());
+        double c = Math.cos(ftcHeadingRad), s = Math.sin(ftcHeadingRad);
         double x = pos.x - (camX * c - camY * s);
         double y = pos.y - (camX * s + camY * c);
-        double headingDeg = mt1.getOrientation().getYaw(AngleUnit.DEGREES) - camYaw;
-        return new Pose2D(DistanceUnit.INCH, x, y, AngleUnit.DEGREES, headingDeg);
+        double headingRad = Math.toRadians(mt1.getOrientation().getYaw(AngleUnit.DEGREES) - camYaw);
+
+        // 3. the one FTC -> Pedro conversion
+        Pose2d p = maths.fieldToPedro(new Pose2d(x, y, headingRad));
+        return new Pose(p.getX(), p.getY(), AngleUnit.normalizeRadians(p.getHeading()));
+    }
+
+    /** Applies the Limelight position (Pedro) to Pinpoint; keeps Pinpoint's own heading. */
+    public boolean relocalize() {
+        Pose ll = readLimelightPedro();
+        if (ll == null) return false;
+        setPose(ll.x(), ll.y(), getHeading());
+        return true;
+    }
+
+    /** Limelight pose in Pedro coordinates (inches, radians), or null if no valid tags. */
+    public Pose getLimelightPose() {
+        if (!limelightActive) {
+            limelight.start();
+            limelightActive = true;
+        }
+        return readLimelightPedro();
+    }
+
+    /** Pinpoint pose in Pedro coordinates (inches, radians). */
+    public Pose getPose() {
+        return new Pose(getX(), getY(), getHeading());
     }
 
     public void setPipeline(int index) {

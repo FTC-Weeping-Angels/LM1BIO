@@ -43,6 +43,7 @@ public class Turret extends SubsystemBase {
         limelight
     }
 
+    // Aim-point shift added to the Pedro hive target (inches, field frame) - not a robot-relative turret offset.
     private double xOffset = 0, yOffset = 0;
     private double aimOffsetDeg = 0;
 
@@ -89,6 +90,12 @@ public class Turret extends SubsystemBase {
         this.targetingHpHive = targetingHpHive;
     }
 
+    /**
+     * Inputs are Pedro-frame: pose = (x, y) inches, headingDeg = CCW from +X. HP/Garden targets
+     * (RobotConstants) are Pedro too, so no field conversion happens here. The field-bearing
+     * atan2(dy, dx) minus robot heading is a CCW-positive field-frame angle; the clockwise-positive
+     * mechanical sign is handled at the servo boundary (INVERT / setAngle).
+     */
     public void setPose(Pair<Double, Double> pose, double headingDeg) {
         this.pose = pose;
         if (Math.signum(headingDeg) < 0) {
