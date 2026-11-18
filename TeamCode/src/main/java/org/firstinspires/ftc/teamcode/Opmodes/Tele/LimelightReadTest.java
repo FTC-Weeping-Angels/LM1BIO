@@ -20,8 +20,9 @@ public class LimelightReadTest extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        Turret turret = new Turret(hardwareMap, 0);
-        turret.stopTrack();
+        Turret turret = new Turret(hardwareMap, true);
+        turret.setMode(Turret.Mode.fixed);
+        turret.setTargetDegrees(0);
 
         Localizer localizer = new Localizer(hardwareMap);
 
@@ -49,7 +50,7 @@ public class LimelightReadTest extends LinearOpMode {
             previousSquare = gamepad1.square;
             previousCircle = gamepad1.circle;
 
-            turret.setManualTargetAngle(0);
+            turret.setTargetDegrees(0);
             turret.update();
 
             telemetry.addData("Pinpoint x (in)", "%.2f", localizer.getX());
@@ -67,7 +68,5 @@ public class LimelightReadTest extends LinearOpMode {
 
             telemetry.update();
         }
-
-        turret.stop();
     }
 }
