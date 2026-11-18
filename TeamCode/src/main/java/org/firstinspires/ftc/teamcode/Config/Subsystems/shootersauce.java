@@ -23,8 +23,8 @@ public class shootersauce extends SubsystemBase {
     private DcMotorEx botshooter;
     private Servo hood;
     private VoltageSensor voltageSensor;
-    private PIDFController controller;
-    public static double P = 0.001, I = 0.000, kV = 0.0003655, kS = 0.085, D = 0.004;
+    private PIDFController controller; //0.001, 0.0, 0.0003655, 0.085, 0.004
+    public static double P = 0.0016, I = 0.000, kV = 0.000345, kS = 0.05, D = 0.009;
     public static double P2 = 0.0;
 
     public static double runVoltage = 12.7;
@@ -43,7 +43,7 @@ public class shootersauce extends SubsystemBase {
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
         // this.kicker = hardwareMap.get(ServoImplEx.class, "kicker");
 
-        this.botshooter.setDirection(DcMotorEx.Direction.FORWARD);
+        this.botshooter.setDirection(DcMotorEx.Direction.REVERSE); //forwardover
 
 
         botshooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);

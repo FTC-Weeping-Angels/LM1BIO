@@ -1,22 +1,19 @@
 package org.firstinspires.ftc.teamcode.Opmodes.Tele;
 
-import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
-import org.firstinspires.ftc.teamcode.Util.RobotConstants;
-import org.firstinspires.ftc.robotcore.external.navigation.VoltageUnit;
 
 @TeleOp(name = "Turret Position Test", group = "Testing")
 public class TurretPositionTest extends LinearOpMode {
-    private static final double ANGLE_STEP_DEG = 5.0;
+    private static final double ANGLE_STEP_DEG = 1;
 
     @Override
     public void runOpMode() {
-        Turret turret = new Turret(hardwareMap, 0);
-        turret.stopTrack();
+        Turret turret = new Turret(hardwareMap, true);
+        turret.setMode(Turret.Mode.fixed);
 
         boolean previousUp = false;
         boolean previousDown = false;
@@ -53,26 +50,14 @@ public class TurretPositionTest extends LinearOpMode {
             previousA = gamepad1.a;
 
             double target = Range.clip(Turret.MANUAL_TARGET_ANGLE_DEG,
-                    RobotConstants.getTurretSoftMinDeg(), RobotConstants.getTurretSoftMaxDeg());
+                    -185, 185);
             Turret.MANUAL_TARGET_ANGLE_DEG = target;
-            turret.setManualTargetAngle(target);
-
-            double voltage = 12.0;
-            if (!hardwareMap.getAll(LynxModule.class).isEmpty()) {
-                voltage = hardwareMap.getAll(LynxModule.class).get(0)
-                        .getInputVoltage(VoltageUnit.VOLTS);
-            }
-            turret.update(0, 0, 0, 0, voltage);
+            turret.setTargetDegrees(target);
+            turret.update();
 
             telemetry.addData("Target angle", "%.1f deg", target);
-            telemetry.addData("Encoder angle", "%.1f deg", turret.getCurrentAngle());
-            telemetry.addData("PID error", "%.1f deg", turret.dbg_pidError);
-            telemetry.addData("PID output", "%.3f", turret.dbg_pidOutput);
-            telemetry.addData("Servo power", "%.3f", turret.dbg_commandedPower);
-            telemetry.addData("elcvolts", turret.volts());
+            telemetry.addData("Servo position", "%.3f", turret.getServoPosition());
             telemetry.update();
         }
-
-        turret.stop();
     }
 }
