@@ -16,7 +16,7 @@ public class Localizer {
     private GoBildaPinpointDriver pinpoint;
     private Limelight3A limelight;
     public boolean pinpointReady = false;
-    private int currentPipeline = 0;
+    private int currentPipeline = 9;
     // TODO: add this if I can pause and continue instead of start and stop
     private boolean limelightActive = false;
 
@@ -29,7 +29,7 @@ public class Localizer {
         pinpoint.setOffsets(3.1,-6.9,DistanceUnit.INCH);
 
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
-        limelight.pipelineSwitch(0); // your AprilTag pipeline index
+        limelight.pipelineSwitch(9); // your AprilTag pipeline index: Default: ALL
         limelight.start();
         limelight.pause();
     }
@@ -79,6 +79,33 @@ public class Localizer {
         double c = Math.cos(heading), s = Math.sin(heading);
         setPose(pos.x - (camX * c - camY * s), pos.y - (camX * s + camY * c), heading);
         return true;
+    }
+
+    public Pose2D getLimelightPose() {
+        if (!limelightActive) {
+            limelight.start();
+            limelightActive = true;
+        }
+        double heading = getHeading();
+        limelight.updateRobotOrientation(Math.toDegrees(heading) + camYaw);
+
+        LLResult result = limelight.getLatestResult();
+        if (result == null || !result.isValid() || result.getPipelineIndex() != currentPipeline
+                || result.getBotposeTagCount() == 0 || result.getStaleness() > 100) {
+            return null;
+        }
+
+        Pose3D mt2 = result.getBotpose_MT2();
+        Pose3D mt1 = result.getBotpose();
+        if (mt2 == null || mt1 == null) return null;
+
+        Position pos = mt2.getPosition().toUnit(DistanceUnit.INCH);
+
+        double c = Math.cos(heading), s = Math.sin(heading);
+        double x = pos.x - (camX * c - camY * s);
+        double y = pos.y - (camX * s + camY * c);
+        double headingDeg = mt1.getOrientation().getYaw(AngleUnit.DEGREES) - camYaw;
+        return new Pose2D(DistanceUnit.INCH, x, y, AngleUnit.DEGREES, headingDeg);
     }
 
     public void setPipeline(int index) {
