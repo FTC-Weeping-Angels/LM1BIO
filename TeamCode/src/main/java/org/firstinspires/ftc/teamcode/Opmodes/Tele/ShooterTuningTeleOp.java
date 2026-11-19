@@ -154,9 +154,9 @@ public class ShooterTuningTeleOp extends LinearOpMode {
 
                 // Gamepad 2 controls the intake and transfer independently or together.
                 if (gamepad1.left_bumper && gamepad1.right_bumper) {
-                    intake.set(1, 0.6, intake.UP);
+                    intake.set(1, 0.65, intake.UP);
                 } else if (gamepad1.left_bumper) {
-                    intake.set(1, 0.7, intake.UP);
+                    intake.set(1, 0.65, intake.UP);
                 } else if (gamepad1.right_bumper) {
                     intake.set(1, 1);
                 } else {
@@ -172,7 +172,8 @@ public class ShooterTuningTeleOp extends LinearOpMode {
                 telemetry.addData("Shooter velocity", "%.0f ticks/s", measuredVelocity);
                 telemetry.addData("Velocity error", "%.0f ticks/s",
                         targetVelocity - measuredVelocity);
-                telemetry.addData("Shooter motor power", "%.3f", shooter.getbottomshooter().getPower());
+                telemetry.addData("backShooter motor power", "%.3f", shooter.getbottomshooter().getPower());
+                telemetry.addData("frontShooter motor power", "%.3f", shooter.getfrontshooter().getPower());
                 telemetry.addData("Target hood position", "%.3f", targetHood);
                 telemetry.addData("Applied hood position", "%.3f", shooter.gethood().getPosition());
                 telemetry.addData("Pinpoint pose", "x %.1f, y %.1f in, heading %.1f deg",
