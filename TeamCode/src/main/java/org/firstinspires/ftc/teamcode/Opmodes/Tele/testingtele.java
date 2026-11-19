@@ -17,6 +17,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Intake;
+import org.firstinspires.ftc.teamcode.Config.Subsystems.Localizer;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.shootersauce;
 import org.firstinspires.ftc.teamcode.Control.LookUpTable;
@@ -36,8 +37,10 @@ public class testingtele extends LinearOpMode {
     public static double PINPOINT_X_OFFSET_IN = 3.1;
     public static double PINPOINT_Y_OFFSET_IN = -6.9;
 
-    private GoBildaPinpointDriver pinpoint;
-//    private double appliedPinpointXOffsetIn = Double.NaN;
+    private static final double HIVE_SELECTION_Y_IN = 70.75; // matches ShooterTuningTeleOp
+    private static final double DASHBOARD_CENTER_IN = 70.75; // Pedro -> Dashboard display offset
+    private Localizer localizer;
+    //    private double appliedPinpointXOffsetIn = Double.NaN;
 //    private double appliedPinpointYOffsetIn = Double.NaN;
     public static GoBildaPinpointDriver.EncoderDirection yDirection, xDirection;
     public boolean pinpointReady = false;
@@ -79,10 +82,7 @@ public class testingtele extends LinearOpMode {
         shooterTable = new LookUpTable();
         FtcDashboard dashboard = FtcDashboard.getInstance();
 
-        pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
-        pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.REVERSED, GoBildaPinpointDriver.EncoderDirection.REVERSED);
-        pinpoint.setOffsets(3.1,-6.9,DistanceUnit.INCH);
+        localizer = new Localizer(hardwareMap);
 
         Gamepad currentGamepad1 = new Gamepad();
         Gamepad currentGamepad2 = new Gamepad();
@@ -96,24 +96,13 @@ public class testingtele extends LinearOpMode {
         while (!opModeIsActive() && opModeInInit() ) {
 
 
-            if (!pinpointReady) {
-                pinpoint.resetPosAndIMU();
-
-                pinpoint.update();
-            }
-            if (pinpoint.getLoopTime() > 0) {
-                pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 15, 92.1, AngleUnit.DEGREES, -90));
-                if (pinpointReady) {
-                    pinpoint.update();
-                }
-                pinpointReady = true;
-            }
+            localizer.initLoop();
 
             // shooter.sethoodPosition(0.5);
 
         }
 
-       // intake.setdroppos(0.0);
+        // intake.setdroppos(0.0);
         telemetry.addData("Status", "Ready");
         telemetry.update();
 
@@ -140,11 +129,11 @@ public class testingtele extends LinearOpMode {
 
 
             if(currentGamepad1.square && !previousGamepad1.square){
-                pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 59, 133,AngleUnit.RADIANS, Math.toRadians(-90)));
+                localizer.setPose(63, 133, Math.toRadians(-90));
             }
 
             if(currentGamepad1.circle && !previousGamepad1.circle){
-                pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 59.5, 8.2, AngleUnit.RADIANS, Math.toRadians(90)));
+                localizer.setPose(59.5, 8.2, Math.toRadians(90));
             }
 
 
@@ -252,11 +241,14 @@ public class testingtele extends LinearOpMode {
             telemetry.addData("topball raw state", intake.topball().getState());
             telemetry.addData("stopperpos", intake.getstopper().getPosition());
 
-            double heading = pinpoint.getHeading(AngleUnit.RADIANS);
-            xPos = pinpoint.getPosX(DistanceUnit.INCH);
-            yPos = pinpoint.getPosY(DistanceUnit.INCH);
-            double dashboardX = xPos - 72.0;
-            double dashboardY = yPos - 72.0;
+            double heading = localizer.getHeading();
+            double angularVelocity = localizer.getAngularVelocity();
+            xPos = localizer.getX();
+            yPos = localizer.getY();
+            // Dashboard display only: translate Pedro (origin bottom-left) to Dashboard's field-centered
+            // origin. Axes already agree (+X right, +Y up), so no rotation. Localization stays in Pedro.
+            double dashboardX = xPos - DASHBOARD_CENTER_IN;
+            double dashboardY = yPos - DASHBOARD_CENTER_IN;
             TelemetryPacket dashboardPacket = new TelemetryPacket();
             dashboardPacket.put("Pinpoint X (in)", xPos);
             dashboardPacket.put("Pinpoint Y (in)", yPos);
@@ -269,14 +261,15 @@ public class testingtele extends LinearOpMode {
                             dashboardX + 8 * Math.cos(heading),
                             dashboardY + 8 * Math.sin(heading))
                     .setStroke("#FF5555")
-                    .strokeCircle(RobotConstants.HP_HIVE_X - 72.0,
-                            RobotConstants.HP_HIVE_Y - 72.0, 3)
+                    .strokeCircle(RobotConstants.HP_HIVE_X - DASHBOARD_CENTER_IN,
+                            RobotConstants.HP_HIVE_Y - DASHBOARD_CENTER_IN, 3)
                     .setStroke("#55FF55")
-                    .strokeCircle(RobotConstants.GARDEN_HIVE_X - 72.0,
-                            RobotConstants.GARDEN_HIVE_Y - 72.0, 3);
+                    .strokeCircle(RobotConstants.GARDEN_HIVE_X - DASHBOARD_CENTER_IN,
+                            RobotConstants.GARDEN_HIVE_Y - DASHBOARD_CENTER_IN, 3);
             dashboard.sendTelemetryPacket(dashboardPacket);
 
-            boolean targetingHpHive = yPos >= 60.0;
+            // Pedro field centerline: hives share X=64; Garden (y=59) below, HP (y=83) above.
+            boolean targetingHpHive = yPos >= HIVE_SELECTION_Y_IN;
             turret.setTargetingHpHive(targetingHpHive);
             turret.setPose(new Pair<>(xPos, yPos), Math.toDegrees(heading));
             if (!turretEnabled) {
@@ -311,7 +304,7 @@ public class testingtele extends LinearOpMode {
             if (!turretEnabled) {
                 telemetry.addData("manual turret angle (deg)", Turret.MANUAL_TARGET_ANGLE_DEG);
             }
-            telemetry.addData("turret target (x > 60 selects Garden Hive)", turret.getTargetName());
+            telemetry.addData("turret target (y < 70.75 selects Garden Hive)", turret.getTargetName());
             telemetry.addData("turret target angle (deg)", turret.getTargetAngle());
             telemetry.addData("turret calculated position angle (deg)",
                     turret.getCalculatedAngleByPosition());
@@ -329,7 +322,7 @@ public class testingtele extends LinearOpMode {
             telemetry.addData("shooter PID P/I, kV/kS", "%.5f / %.5f, %.6f / %.5f",
                     shootersauce.P, shootersauce.I, shootersauce.kV, shootersauce.kS);
             telemetry.update();
-            pinpoint.update();
+            localizer.update();
 
             looptime = looptimer.milliseconds();
 
