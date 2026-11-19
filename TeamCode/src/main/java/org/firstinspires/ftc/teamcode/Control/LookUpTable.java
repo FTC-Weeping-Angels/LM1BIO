@@ -16,36 +16,32 @@ public class LookUpTable {
         // New values from firm table
 
 
-        rpm.add(37, 1170);//!!!!!!!!
-        hood.add(37 , 0.83);
+        rpm.add(36, 1990);//!!!!!!!!
+        hood.add(36 , 0.83);
 
 
-        rpm.add(44, 1232);
-        hood.add(44 , 0.79);
+        rpm.add(41, 2050);
+        hood.add(41 , 0.79);
 
 
-        rpm.add(52, 1240);
-        hood.add(52, 0.75);
+        rpm.add(50, 2100);
+        hood.add(50, 0.75);
 
 
-        rpm.add(62.5, 1290);
+        rpm.add(59, 2140);
         hood.add(62.5, 0.72);
 
 
-        rpm.add(72, 1355);
+        rpm.add(72, 2180);
         hood.add(72 , 0.770);///////
 
 
-        rpm.add(80, 1365);
+        rpm.add(80, 2200);
         hood.add(80, 0.750);///////
 
 
-        rpm.add(96, 1400);
-        hood.add(96, 0.73);///////
-
-
         // Clamping ceiling
-        rpm.add(1000, 3000);
+        rpm.add(1000, 2300);
         hood.add(1000, 0.6);
         time.add(1000, 0.97);
         transferPower.add(1000, 0.5);

@@ -137,8 +137,10 @@ public class testingtele extends LinearOpMode {
             }
 
             looptimer.reset();
+
+
             if(currentGamepad1.square && !previousGamepad1.square){
-                pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 63, 133,AngleUnit.RADIANS, Math.toRadians(-90)));
+                pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 59, 133,AngleUnit.RADIANS, Math.toRadians(-90)));
             }
 
             if(currentGamepad1.circle && !previousGamepad1.circle){
@@ -212,7 +214,7 @@ public class testingtele extends LinearOpMode {
             drive.updateMotorPowers();
             // Right bumper always runs both motors. Right trigger stops transfer once topball is true.
             if (currentGamepad1.right_bumper) {
-                intake.set(0.8, 0.75, intake.UP);
+                intake.set(0.8, 0.71, intake.UP);
             } else if (currentGamepad1.right_trigger >= 0.5) {
                 if (!intake.topball().getState()) {
                     intake.set(1, 1);
@@ -274,13 +276,14 @@ public class testingtele extends LinearOpMode {
                             RobotConstants.GARDEN_HIVE_Y - 72.0, 3);
             dashboard.sendTelemetryPacket(dashboardPacket);
 
-            boolean targetingHpHive = xPos <= 60.0;
+            boolean targetingHpHive = yPos >= 60.0;
             turret.setTargetingHpHive(targetingHpHive);
             turret.setPose(new Pair<>(xPos, yPos), Math.toDegrees(heading));
             if (!turretEnabled) {
                 turret.setTargetDegrees(Turret.MANUAL_TARGET_ANGLE_DEG);
             }
             turret.update();
+
 
             distanceINCH = turret.distanceToGoal(xPos, yPos);
             double lookupHoodPosition = shooterTable.getHood(distanceINCH);
@@ -300,6 +303,9 @@ public class testingtele extends LinearOpMode {
                 shooter.stopShooter();
             }
             // Telemetry
+            telemetry.addData("X:", xPos);
+            telemetry.addData("Y:", yPos);
+            telemetry.addData("Heading:", heading);
             telemetry.addData("loop time (ms)", looptime);
             telemetry.addData("turret", turretEnabled ? "ON" : "OFF (target 0 deg)");
             if (!turretEnabled) {

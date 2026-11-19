@@ -82,8 +82,7 @@ public class ShooterTuningTeleOp extends LinearOpMode {
                 // Match testingtele's field relocation presets, on gamepad 2 to
                 // keep gamepad 1 Square/Circle available for fine velocity tuning.
                 if (current.right_stick_button && !previous.right_stick_button) {
-                    pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 12, 106,
-                            AngleUnit.RADIANS, 0));
+                    pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 63, 133,AngleUnit.RADIANS, Math.toRadians(-90)));
                 }
 
                 drive.Speed = gamepad1.left_stick_y;

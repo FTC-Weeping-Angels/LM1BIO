@@ -98,7 +98,7 @@ public class Turret extends SubsystemBase {
         }
     }
 
-    public double offset = 1;
+    public double offset = 0;
     public double faroffset = 0 + offset;
 
 
@@ -201,7 +201,7 @@ public class Turret extends SubsystemBase {
     private double interpolateAngle(double angle) {
         double inputAngle = AngleUnit.normalizeDegrees(angle) + closeoffset;
 
-        inputAngle = Range.clip(inputAngle, -180 + closeoffset, 180 + closeoffset);
+        inputAngle = Range.clip(inputAngle, -170.7 + closeoffset, 197.7 + closeoffset);
 
         double initialPos = servoUnitsPerDegree * inputAngle;
 
