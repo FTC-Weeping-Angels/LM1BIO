@@ -126,6 +126,8 @@ public class testingtele extends LinearOpMode {
             }
 
             looptimer.reset();
+
+
             if(currentGamepad1.square && !previousGamepad1.square){
                 localizer.setPose(63, 133, Math.toRadians(-90));
             }
@@ -201,7 +203,7 @@ public class testingtele extends LinearOpMode {
             drive.updateMotorPowers();
             // Right bumper always runs both motors. Right trigger stops transfer once topball is true.
             if (currentGamepad1.right_bumper) {
-                intake.set(0.8, 0.75, intake.UP);
+                intake.set(0.8, 0.71, intake.UP);
             } else if (currentGamepad1.right_trigger >= 0.5) {
                 if (!intake.topball().getState()) {
                     intake.set(1, 1);
@@ -275,6 +277,7 @@ public class testingtele extends LinearOpMode {
             }
             turret.update();
 
+
             distanceINCH = turret.distanceToGoal(xPos, yPos);
             double lookupHoodPosition = shooterTable.getHood(distanceINCH);
             double appliedHoodPosition = Range.clip(lookupHoodPosition + hoodOffset, 0.0, 1.0);
@@ -293,6 +296,9 @@ public class testingtele extends LinearOpMode {
                 shooter.stopShooter();
             }
             // Telemetry
+            telemetry.addData("X:", xPos);
+            telemetry.addData("Y:", yPos);
+            telemetry.addData("Heading:", heading);
             telemetry.addData("loop time (ms)", looptime);
             telemetry.addData("turret", turretEnabled ? "ON" : "OFF (target 0 deg)");
             if (!turretEnabled) {
