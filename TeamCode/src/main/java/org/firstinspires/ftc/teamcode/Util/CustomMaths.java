@@ -2,6 +2,10 @@ package org.firstinspires.ftc.teamcode.Util;
 
 import com.seattlesolvers.solverslib.geometry.Pose2d;
 
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+
 public class CustomMaths {
     // cw
     public Pose2d fieldToPedro(Pose2d p) {

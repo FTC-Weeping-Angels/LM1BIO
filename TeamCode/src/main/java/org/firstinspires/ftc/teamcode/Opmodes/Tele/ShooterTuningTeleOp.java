@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.Opmodes.Tele;
 
 import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -15,8 +16,10 @@ import org.firstinspires.ftc.teamcode.Config.Subsystems.shootersauce;
 import org.firstinspires.ftc.teamcode.Util.RobotConstants;
 
 /** Tune shootersauce velocity and hood settings independently. */
+@Config
 @TeleOp(name = "Shooter Tuning", group = "Testing")
 public class ShooterTuningTeleOp extends LinearOpMode {
+    public static double TARGET_VELOCITY_TICKS_PER_SEC = RobotConstants.TEST_SHOOTER_RPM;
     private static final double VELOCITY_STEP_TICKS_PER_SEC = 25.0;
     private static final double FINE_VELOCITY_STEP_TICKS_PER_SEC = 5.0;
     private static final double HOOD_STEP = 0.01;
@@ -33,7 +36,7 @@ public class ShooterTuningTeleOp extends LinearOpMode {
         Intake intake = new Intake(hardwareMap);
         // Shared Localizer: same Pinpoint config as pedro/Constants.java, Pedro-frame poses.
         Localizer localizer = new Localizer(hardwareMap);
-        double targetVelocity = Range.clip(RobotConstants.TEST_SHOOTER_RPM,
+        TARGET_VELOCITY_TICKS_PER_SEC = Range.clip(TARGET_VELOCITY_TICKS_PER_SEC,
                 0, MAX_TEST_VELOCITY_TICKS_PER_SEC);
         double targetHood = Range.clip(RobotConstants.TEST_HOOD_POSITION,
                 MIN_TEST_HOOD_POSITION, MAX_TEST_HOOD_POSITION);
@@ -53,8 +56,10 @@ public class ShooterTuningTeleOp extends LinearOpMode {
         telemetry.update();
 
         // Same start pose as testingtele (Localizer.START_*, Pedro frame), assigned once.
-        while (opModeInInit() && !isStopRequested() && !localizer.pinpointReady) {
+        while (opModeInInit() && !isStopRequested()) {
+            localizer.setPose(71,71,Math.toRadians(-90));
             localizer.initLoop();
+            localizer.update();
             idle();
         }
         waitForStart();
@@ -70,7 +75,7 @@ public class ShooterTuningTeleOp extends LinearOpMode {
                 // Match testingtele's field relocation presets, on gamepad 2 to
                 // keep gamepad 1 Square/Circle available for fine velocity tuning.
                 if (current.right_stick_button && !previous.right_stick_button) {
-                    localizer.setPose(12, 106, 0); // Pedro frame
+                    localizer.setPose(12, 106, Math.toRadians(0)); // Pedro frame
                 }
 
                 drive.Speed = gamepad1.left_stick_y;
@@ -83,9 +88,9 @@ public class ShooterTuningTeleOp extends LinearOpMode {
                 drive.updateMotorPowers();
 
                 localizer.update();
-                double robotX = localizer.getX();   // Pedro inches
-                double robotY = localizer.getY();
-                double headingDegrees = Math.toDegrees(localizer.getHeading());
+                double robotX = localizer.getPose().x();   // Pedro inches
+                double robotY = localizer.getPose().y();
+                double headingDegrees = Math.toDegrees(localizer.getPose().heading());
                 double hpHiveDistance = Math.hypot(
                         RobotConstants.HP_HIVE_X - robotX,
                         RobotConstants.HP_HIVE_Y - robotY);
@@ -98,19 +103,19 @@ public class ShooterTuningTeleOp extends LinearOpMode {
                         ? gardenHiveDistance : hpHiveDistance;
 
                 if (current.y && !previous.y) {
-                    targetVelocity = Range.clip(targetVelocity + VELOCITY_STEP_TICKS_PER_SEC,
+                    TARGET_VELOCITY_TICKS_PER_SEC = Range.clip(TARGET_VELOCITY_TICKS_PER_SEC + VELOCITY_STEP_TICKS_PER_SEC,
                             0, MAX_TEST_VELOCITY_TICKS_PER_SEC);
                 }
                 if (current.a && !previous.a) {
-                    targetVelocity = Range.clip(targetVelocity - VELOCITY_STEP_TICKS_PER_SEC,
+                    TARGET_VELOCITY_TICKS_PER_SEC = Range.clip(TARGET_VELOCITY_TICKS_PER_SEC - VELOCITY_STEP_TICKS_PER_SEC,
                             0, MAX_TEST_VELOCITY_TICKS_PER_SEC);
                 }
                 if (current.square && !previous.square) {
-                    targetVelocity = Range.clip(targetVelocity + FINE_VELOCITY_STEP_TICKS_PER_SEC,
+                    TARGET_VELOCITY_TICKS_PER_SEC = Range.clip(TARGET_VELOCITY_TICKS_PER_SEC + FINE_VELOCITY_STEP_TICKS_PER_SEC,
                             0, MAX_TEST_VELOCITY_TICKS_PER_SEC);
                 }
                 if (current.circle && !previous.circle) {
-                    targetVelocity = Range.clip(targetVelocity - FINE_VELOCITY_STEP_TICKS_PER_SEC,
+                    TARGET_VELOCITY_TICKS_PER_SEC = Range.clip(TARGET_VELOCITY_TICKS_PER_SEC - FINE_VELOCITY_STEP_TICKS_PER_SEC,
                             0, MAX_TEST_VELOCITY_TICKS_PER_SEC);
                 }
                 if (current.dpad_up && !previous.dpad_up) {
@@ -122,12 +127,14 @@ public class ShooterTuningTeleOp extends LinearOpMode {
                             MIN_TEST_HOOD_POSITION, MAX_TEST_HOOD_POSITION);
                 }
                 if (current.b && !previous.b) {
-                    targetVelocity = 0;
+                    TARGET_VELOCITY_TICKS_PER_SEC = 0;
                 }
 
-                shooter.getTargetRPM(targetVelocity);
+                TARGET_VELOCITY_TICKS_PER_SEC = Range.clip(TARGET_VELOCITY_TICKS_PER_SEC,
+                        0, MAX_TEST_VELOCITY_TICKS_PER_SEC);
+                shooter.getTargetRPM(TARGET_VELOCITY_TICKS_PER_SEC);
                 shooter.sethoodPosition(targetHood);
-                if (targetVelocity > 0) {
+                if (TARGET_VELOCITY_TICKS_PER_SEC > 0) {
                     shooter.shooterspeed();
                 } else {
                     shooter.stopShooter();
@@ -135,18 +142,19 @@ public class ShooterTuningTeleOp extends LinearOpMode {
 
                 double measuredVelocity = shooter.getbottomshooter().getVelocity();
                 TelemetryPacket graphPacket = new TelemetryPacket();
-                graphPacket.put("Target velocity (ticks/s)", targetVelocity);
+                graphPacket.put("Target velocity (ticks/s)", TARGET_VELOCITY_TICKS_PER_SEC);
                 graphPacket.put("Measured velocity (ticks/s)", measuredVelocity);
                 graphPacket.put("Shooter motor power", shooter.getbottomshooter().getPower());
                 dashboard.sendTelemetryPacket(graphPacket);
 
-                // Gamepad 2 controls the intake and transfer independently or together.
+                // Stop transfer once the top-ball sensor detects a ball.
+                boolean topBallDetected = intake.topball().getState();
                 if (gamepad1.left_bumper && gamepad1.right_bumper) {
-                    intake.set(1, 0.65, intake.UP);
+                    intake.set(1, topBallDetected ? 0 : 0.65, intake.UP);
                 } else if (gamepad1.left_bumper) {
                     intake.set(1, 0.65, intake.UP);
                 } else if (gamepad1.right_bumper) {
-                    intake.set(1, 1);
+                    intake.set(1, topBallDetected ? 0 : 1);
                 } else {
                     intake.set(0, 0);
                 }
@@ -154,18 +162,20 @@ public class ShooterTuningTeleOp extends LinearOpMode {
 
                 telemetry.addData("Controls", "Y/A: +/- %.0f | Square/Circle: +/- %.0f ticks/s | D-pad: hood +/- %.2f | B: stop",
                         VELOCITY_STEP_TICKS_PER_SEC, FINE_VELOCITY_STEP_TICKS_PER_SEC, HOOD_STEP);
+                telemetry.addData("POSE:", "x %.1f, y %.1f in, heading %.1f deg",
+                        robotX, robotY, headingDegrees);
+
                 telemetry.addData("Intake / transfer", "G2 LB / RB / both");
                 telemetry.addData("Top ball sensor", intake.topball().getState());
-                telemetry.addData("Target velocity", "%.0f ticks/s", targetVelocity);
+                telemetry.addData("Target velocity", "%.0f ticks/s", TARGET_VELOCITY_TICKS_PER_SEC);
                 telemetry.addData("Shooter velocity", "%.0f ticks/s", measuredVelocity);
                 telemetry.addData("Velocity error", "%.0f ticks/s",
-                        targetVelocity - measuredVelocity);
+                        TARGET_VELOCITY_TICKS_PER_SEC - measuredVelocity);
                 telemetry.addData("backShooter motor power", "%.3f", shooter.getbottomshooter().getPower());
                 telemetry.addData("frontShooter motor power", "%.3f", shooter.getfrontshooter().getPower());
                 telemetry.addData("Target hood position", "%.3f", targetHood);
                 telemetry.addData("Applied hood position", "%.3f", shooter.gethood().getPosition());
-                telemetry.addData("Pinpoint pose", "x %.1f, y %.1f in, heading %.1f deg",
-                        robotX, robotY, headingDegrees);
+
                 telemetry.addData("Pinpoint relocation", "G1 right stick button: (12, 106, 0 deg) Pedro");
                 telemetry.addData("Selected hive", "%s (y < %.2f selects Garden)",
                         selectedHive, HIVE_SELECTION_Y_IN);
