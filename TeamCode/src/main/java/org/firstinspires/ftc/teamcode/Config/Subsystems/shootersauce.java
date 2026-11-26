@@ -25,8 +25,7 @@ public class shootersauce extends SubsystemBase {
     private Servo hood;
     private VoltageSensor voltageSensor;
     private PIDFController controller; //0.001, 0.0, 0.0003655, 0.085, 0.004
-    public static double P = 0.0016, I = 0.000, kV = 0.000345, kS = 0.05, D = 0.009;
-    public static double P2 = 0.0;
+    public static double P = 0.00083, I = 0.000, kV = 0.000354, kS = 0.05, D = 0.000004;
 
     public static double runVoltage = 12.7;
     private double comp = 1;
@@ -41,7 +40,6 @@ public class shootersauce extends SubsystemBase {
         this.frontshooter = hardwareMap.get(DcMotorEx.class, "frontshooter");
         this.hood = hardwareMap.get(ServoImplEx.class, "hood1");
 
-
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
         // this.kicker = hardwareMap.get(ServoImplEx.class, "kicker");
 
@@ -52,7 +50,7 @@ public class shootersauce extends SubsystemBase {
         botshooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         frontshooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
-        controller = new PIDFController(P, I, 0.00, 0.0);
+        controller = new PIDFController(P, I, D, 0.0);
 
 
 
@@ -71,7 +69,7 @@ public class shootersauce extends SubsystemBase {
 //        rrhino.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         velocity = botshooter.getVelocity();
-        controller.setPIDF(P, I, 0.0, 0);
+        controller.setPIDF(P, I, D, 0);
 
         comp = runVoltage/voltageSensor.getVoltage();
 

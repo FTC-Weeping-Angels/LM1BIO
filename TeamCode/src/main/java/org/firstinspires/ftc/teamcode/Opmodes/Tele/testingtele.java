@@ -52,7 +52,7 @@ public class testingtele extends LinearOpMode {
     private boolean shooterEnabled = true;
     private boolean previousGamepad1Cross = false;
     private double shooterTargetVelocity = 0;
-    private double shooterVelocityOffset = -5;
+    private double shooterVelocityOffset = 0;
     private double hoodOffset = -0.001;
 
     ElapsedTime waitTime1 = new ElapsedTime();
@@ -129,11 +129,11 @@ public class testingtele extends LinearOpMode {
 
 
             if(currentGamepad1.square && !previousGamepad1.square){
-                localizer.setPose(63, 133, Math.toRadians(-90));
+                localizer.setPose(38, 72, Math.toRadians(0));
             }
 
             if(currentGamepad1.circle && !previousGamepad1.circle){
-                localizer.setPose(59.5, 8.2, Math.toRadians(90));
+                localizer.setPose(113, 72, Math.toRadians(180));
             }
 
 

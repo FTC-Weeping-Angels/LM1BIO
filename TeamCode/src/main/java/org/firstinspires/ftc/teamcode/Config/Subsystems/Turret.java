@@ -240,7 +240,7 @@ public class Turret extends SubsystemBase {
         double inputAngle = AngleUnit.normalizeDegrees(angle) + closeoffset;
 
         inputAngle = Range.clip(inputAngle, -170.7 + closeoffset, 197.7 + closeoffset);
-
+//-170.7 / 197.7
         double initialPos = servoUnitsPerDegree * inputAngle;
 
         return pos = 0.5 + initialPos;
