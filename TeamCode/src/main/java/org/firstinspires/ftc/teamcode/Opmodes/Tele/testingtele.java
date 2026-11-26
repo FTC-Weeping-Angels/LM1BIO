@@ -91,6 +91,8 @@ public class testingtele extends LinearOpMode {
         Gamepad previousGamepad2 = new Gamepad();
         ElapsedTime servoStartupTimer = new ElapsedTime();
         int servoStartupPhase = 0;
+        ElapsedTime flowerNectarTimer = new ElapsedTime();
+        int flowerNectarPhase = 0;
 
 
         while (!opModeIsActive() && opModeInInit() ) {
@@ -111,18 +113,29 @@ public class testingtele extends LinearOpMode {
 
             // Non-blocking startup sequence: dropdown down, nectar down, dropdown up.
             if (servoStartupPhase == 0) {
-                intake.setdroppos(0.45);
+                intake.setdroppos(0.97);
                 servoStartupTimer.reset();
                 servoStartupPhase = 1;
             } else if (servoStartupPhase == 1
                     && servoStartupTimer.milliseconds() >= SERVO_STARTUP_WAIT_MS) {
-                intake.getnectar().setPosition(0.2);
+                intake.getnectar().setPosition(0.33);
                 servoStartupTimer.reset();
                 servoStartupPhase = 2;
             } else if (servoStartupPhase == 2
                     && servoStartupTimer.milliseconds() >= 800) {
-                intake.setdroppos(0.0);
+                intake.setdroppos(0.73);
                 servoStartupPhase = 3;
+            }
+
+            // Coordinate the flower and nectar servos without blocking the OpMode loop.
+            if (flowerNectarPhase == 1
+                    && flowerNectarTimer.milliseconds() >= SERVO_STARTUP_WAIT_MS) {
+                intake.setnectarup();
+                flowerNectarPhase = 0;
+            } else if (flowerNectarPhase == 2
+                    && flowerNectarTimer.milliseconds() >= SERVO_STARTUP_WAIT_MS) {
+                intake.setdroppos(0.0);
+                flowerNectarPhase = 0;
             }
 
             looptimer.reset();
@@ -228,11 +241,17 @@ public class testingtele extends LinearOpMode {
             if (currentGamepad1.dpad_right) {
                 intake.setblockpos(intake.getstopper().getPosition()-0.005);
             }
-            if (currentGamepad1.dpad_up) {
-                intake.setdroppos(0.0);
+            if (currentGamepad1.dpad_up && !previousGamepad1.dpad_up
+                    && flowerNectarPhase == 0) {
+                intake.setnectardown();
+                flowerNectarTimer.reset();
+                flowerNectarPhase = 2;
             }
-            if (currentGamepad1.dpad_down) {
+            if (currentGamepad1.dpad_down && !previousGamepad1.dpad_down
+                    && flowerNectarPhase == 0) {
                 intake.setdroppos(0.915);
+                flowerNectarTimer.reset();
+                flowerNectarPhase = 1;
             }
 
 
