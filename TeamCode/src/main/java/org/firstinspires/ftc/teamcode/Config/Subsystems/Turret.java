@@ -168,7 +168,6 @@ public class Turret extends SubsystemBase {
                 break;
 
             case fixed:
-                targetDeg = Math.toDegrees(PI/2);
                 break;
         }
 

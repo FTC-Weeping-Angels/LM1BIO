@@ -111,7 +111,7 @@ public class testingtele extends LinearOpMode {
 
             // Non-blocking startup sequence: dropdown down, nectar down, dropdown up.
             if (servoStartupPhase == 0) {
-                intake.setdroppos(0.45);
+                intake.setdroppos(0.91);
                 servoStartupTimer.reset();
                 servoStartupPhase = 1;
             } else if (servoStartupPhase == 1
@@ -121,7 +121,7 @@ public class testingtele extends LinearOpMode {
                 servoStartupPhase = 2;
             } else if (servoStartupPhase == 2
                     && servoStartupTimer.milliseconds() >= 800) {
-                intake.setdroppos(0.0);
+                intake.setdroppos(0.69);
                 servoStartupPhase = 3;
             }
 
@@ -229,10 +229,10 @@ public class testingtele extends LinearOpMode {
                 intake.setblockpos(intake.getstopper().getPosition()-0.005);
             }
             if (currentGamepad1.dpad_up) {
-                intake.setdroppos(0.0);
+                intake.setdroppos(0.7);
             }
             if (currentGamepad1.dpad_down) {
-                intake.setdroppos(0.915);
+                intake.setdroppos(0.98);
             }
 
 

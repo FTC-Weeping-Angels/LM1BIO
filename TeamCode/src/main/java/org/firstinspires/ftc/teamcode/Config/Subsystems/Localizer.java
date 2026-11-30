@@ -172,6 +172,12 @@ public class Localizer {
     public double getHeading() {
         return pinpoint.getHeading(AngleUnit.RADIANS);
     }
+    public double getVelocityXInchesPerSecond() {
+        return pinpoint.getVelX(DistanceUnit.INCH);
+    }
+    public double getVelocityYInchesPerSecond() {
+        return pinpoint.getVelY(DistanceUnit.INCH);
+    }
     public double getAngularVelocity() {
         return pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.RADIANS);
     }
