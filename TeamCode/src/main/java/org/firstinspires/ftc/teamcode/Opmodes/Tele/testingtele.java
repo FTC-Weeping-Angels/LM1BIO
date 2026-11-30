@@ -34,9 +34,6 @@ public class testingtele extends LinearOpMode {
     private static final double HOOD_ADJUST_STEP = 0.01;
     private static final double HOOD_TRIGGER_THRESHOLD = 0.5;
     private static final double TURRET_AIM_OFFSET_STEP_DEG = 1.0;
-    public static double PINPOINT_X_OFFSET_IN = 3.1;
-    public static double PINPOINT_Y_OFFSET_IN = -6.9;
-
     private static final double HIVE_SELECTION_Y_IN = 70.75; // matches ShooterTuningTeleOp
     private static final double DASHBOARD_CENTER_IN = 70.75; // Pedro -> Dashboard display offset
     private Localizer localizer;
@@ -203,7 +200,7 @@ public class testingtele extends LinearOpMode {
             drive.updateMotorPowers();
             // Right bumper always runs both motors. Right trigger stops transfer once topball is true.
             if (currentGamepad1.right_bumper) {
-                intake.set(0.8, 0.71, intake.UP);
+                intake.set(1, 0.71, intake.UP);
             } else if (currentGamepad1.right_trigger >= 0.5) {
                 if (!intake.topball().getState()) {
                     intake.set(1, 1);
@@ -247,26 +244,7 @@ public class testingtele extends LinearOpMode {
             yPos = localizer.getY();
             // Dashboard display only: translate Pedro (origin bottom-left) to Dashboard's field-centered
             // origin. Axes already agree (+X right, +Y up), so no rotation. Localization stays in Pedro.
-            double dashboardX = xPos - DASHBOARD_CENTER_IN;
-            double dashboardY = yPos - DASHBOARD_CENTER_IN;
-            TelemetryPacket dashboardPacket = new TelemetryPacket();
-            dashboardPacket.put("Pinpoint X (in)", xPos);
-            dashboardPacket.put("Pinpoint Y (in)", yPos);
-            dashboardPacket.put("Pinpoint heading (deg)", Math.toDegrees(heading));
-            dashboardPacket.fieldOverlay()
-                    .setStroke("#00A6FF")
-                    .setStrokeWidth(2)
-                    .strokeCircle(dashboardX, dashboardY, 6)
-                    .strokeLine(dashboardX, dashboardY,
-                            dashboardX + 8 * Math.cos(heading),
-                            dashboardY + 8 * Math.sin(heading))
-                    .setStroke("#FF5555")
-                    .strokeCircle(RobotConstants.HP_HIVE_X - DASHBOARD_CENTER_IN,
-                            RobotConstants.HP_HIVE_Y - DASHBOARD_CENTER_IN, 3)
-                    .setStroke("#55FF55")
-                    .strokeCircle(RobotConstants.GARDEN_HIVE_X - DASHBOARD_CENTER_IN,
-                            RobotConstants.GARDEN_HIVE_Y - DASHBOARD_CENTER_IN, 3);
-            dashboard.sendTelemetryPacket(dashboardPacket);
+
 
             // Pedro field centerline: hives share X=64; Garden (y=59) below, HP (y=83) above.
             boolean targetingHpHive = yPos >= HIVE_SELECTION_Y_IN;

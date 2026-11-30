@@ -87,7 +87,7 @@ public class RobotConstants {
     // Consumed directly by Turret and compared against Pedro/Pinpoint poses; never convert again.
     public static double HP_HIVE_X = 58;
     public static double HP_HIVE_Y = 90;
-    public static double GARDEN_HIVE_X = 64;
+    public static double GARDEN_HIVE_X = 58;
     public static double GARDEN_HIVE_Y = 59;
 
     // SOTM test tuning. Estimate projectile flight time; tune this for the shooter.
