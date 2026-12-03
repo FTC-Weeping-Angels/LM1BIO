@@ -1,4 +1,7 @@
+
 package org.firstinspires.ftc.teamcode.Config.Subsystems;
+
+import static java.lang.Math.PI;
 
 import android.util.Pair;
 
@@ -40,12 +43,17 @@ public class Turret extends SubsystemBase {
     public enum Mode {
         fixed,
         odo,
+        sotm,
         limelight
     }
 
     // Aim-point shift added to the Pedro hive target (inches, field frame) - not a robot-relative turret offset.
     private double xOffset = 0, yOffset = 0;
     private double aimOffsetDeg = 0;
+
+    // SOTM velocity inputs (Pedro field-centric inches/second).
+    private double velocityX = 0, velocityY = 0;
+    private double flightTimeSec = 0;
 
     public void setAimPointOffset(double xOffset, double yOffset) {
         this.xOffset = xOffset; this.yOffset = yOffset;
@@ -58,6 +66,19 @@ public class Turret extends SubsystemBase {
     public double getAimOffsetDeg() {
         return aimOffsetDeg;
     }
+
+    public void setSotmVelocity(double velocityX, double velocityY) {
+        this.velocityX = velocityX; this.velocityY = velocityY;
+    }
+
+    public void setSotmFlightTime(double flightTimeSec) {
+        this.flightTimeSec = Math.max(0, flightTimeSec);
+    }
+
+    public double getSotmFlightTime() {
+        return flightTimeSec;
+    }
+
     private boolean targetingHpHive = false;
     public void setTargetDegrees(double targetDegrees) {
         targetDeg = targetDegrees;
@@ -137,6 +158,15 @@ public class Turret extends SubsystemBase {
 
                 targetDeg = Math.toDegrees(odoTarget)-headingDeg;
                 break;
+            case sotm:
+                double goalX = targetingHpHive ? hpHiveGoal.first+xOffset : gardenHiveGoal.first+xOffset;
+                double goalY = targetingHpHive ? hpHiveGoal.second+yOffset : gardenHiveGoal.second+yOffset;
+                double predictedGoalX = goalX - velocityX*flightTimeSec;
+                double predictedGoalY = goalY - velocityY*flightTimeSec;
+                odoTarget = Math.atan2(predictedGoalY-pose.second, predictedGoalX-pose.first);
+                targetDeg = Math.toDegrees(odoTarget)-headingDeg;
+                break;
+
             case fixed:
                 break;
         }
