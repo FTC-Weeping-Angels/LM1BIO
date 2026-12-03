@@ -1,12 +1,18 @@
 package org.firstinspires.ftc.teamcode.Opmodes.Tele;
 
+import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
+import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import com.pedropathing.math.Pose;
+import com.qualcomm.robotcore.hardware.Gamepad;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.teamcode.Config.Subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
 
@@ -18,16 +24,47 @@ public class LimelightReadTest extends LinearOpMode {
     public static double CAM_Y_IN = 0;
     public static double CAM_YAW_DEG = 0;
 
+    // Pinpoint stats window (Dashboard only). Restarts whenever the pose is reset with Square/Circle.
+    private static class Stat {
+        int n = 0;
+        double sum = 0, min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
+        void add(double v) { n++; sum += v; min = Math.min(min, v); max = Math.max(max, v); }
+        double mean() { return n == 0 ? 0 : sum / n; }
+        double range() { return n == 0 ? 0 : max - min; }
+        void clear() { n = 0; sum = 0; min = Double.POSITIVE_INFINITY; max = Double.NEGATIVE_INFINITY; }
+    }
+    private final Stat xStat = new Stat(), yStat = new Stat(), hStat = new Stat();
+    private final ElapsedTime statsTimer = new ElapsedTime();
+    private boolean statsRestart = true;
+    private double prevHeadingRad = 0, unwrappedHeadingDeg = 0;
+
+    private Drivetrain drive;
+    public double xPos, yPos,meters;
+    private boolean isDpadDownPressed = false, isBPressed = false, isAPressed = false, isDpadUpPressed = false, shootingMode = true, turrettrack = true, close = true, turretIncrPressed = false,shooterIncrPressed = false;
+    private boolean turretTargetButtonPressed = false;
+    private boolean previousGamepad2LeftBumper = false;
+    private boolean previousGamepad2RightBumper = false;
+    private boolean turretEnabled = false;
+    private boolean previousGamepad1Triangle = false;
+
     @Override
     public void runOpMode() {
+        this.drive = new Drivetrain();
+        drive.init(hardwareMap);
         Turret turret = new Turret(hardwareMap, true);
         turret.setMode(Turret.Mode.fixed);
         turret.setTargetDegrees(0);
 
         Localizer localizer = new Localizer(hardwareMap);
+        FtcDashboard dashboard = FtcDashboard.getInstance();
 
         boolean previousSquare = false;
         boolean previousCircle = false;
+
+        Gamepad currentGamepad1 = new Gamepad();
+        Gamepad currentGamepad2 = new Gamepad();
+        Gamepad previousGamepad1 = new Gamepad();
+        Gamepad previousGamepad2 = new Gamepad();
 
         while (!opModeIsActive() && opModeInInit()) {
             localizer.initLoop();
@@ -41,11 +78,28 @@ public class LimelightReadTest extends LinearOpMode {
             localizer.update();
             localizer.LLoffset(CAM_X_IN, CAM_Y_IN, CAM_YAW_DEG);
 
+            previousGamepad1.copy(currentGamepad1);
+            previousGamepad2.copy(currentGamepad2);
+            currentGamepad1.copy(gamepad1);
+            currentGamepad2.copy(gamepad2);
+
+            drive.Speed = gamepad1.left_stick_y;  // Inverted forward/backward movement
+            drive.Strafe = gamepad1.left_stick_x;
+            drive.Turn = -gamepad1.right_stick_x * 0.9;  // Turning speed cut by 10%
+
+            drive.leftFrontPower = Range.clip(drive.Speed - drive.Strafe + drive.Turn, -1, 1);
+            drive.rightFrontPower = Range.clip(drive.Speed + drive.Strafe - drive.Turn, -1, 1);
+            drive.leftRearPower = Range.clip(drive.Speed + drive.Strafe + drive.Turn, -1, 1);
+            drive.rightRearPower = Range.clip(drive.Speed - drive.Strafe - drive.Turn, -1, 1);
+            drive.updateMotorPowers();
+
             if (gamepad1.square && !previousSquare) {
                 localizer.setPose(63, 133, Math.toRadians(-90));
+                statsRestart = true;
             }
             if (gamepad1.circle && !previousCircle) {
-                localizer.setPose(59.5, 8.2, Math.toRadians(90));
+                localizer.setPose(58, 131.7, Math.toRadians(90));
+                statsRestart = true;
             }
             previousSquare = gamepad1.square;
             previousCircle = gamepad1.circle;
@@ -58,6 +112,34 @@ public class LimelightReadTest extends LinearOpMode {
             telemetry.addData("Pinpoint x (in)", "%.2f", pp.x());
             telemetry.addData("Pinpoint y (in)", "%.2f", pp.y());
             telemetry.addData("Pinpoint heading (deg)", "%.2f", Math.toDegrees(pp.heading()));
+
+            // Stats over the period since PLAY (or the last pose reset). Heading is unwrapped so
+            // crossing +-180 deg does not break min/max/mean.
+            if (statsRestart) {
+                xStat.clear(); yStat.clear(); hStat.clear();
+                statsTimer.reset();
+                prevHeadingRad = pp.heading();
+                unwrappedHeadingDeg = Math.toDegrees(pp.heading());
+                statsRestart = false;
+            } else {
+                unwrappedHeadingDeg += Math.toDegrees(AngleUnit.normalizeRadians(pp.heading() - prevHeadingRad));
+                prevHeadingRad = pp.heading();
+            }
+            xStat.add(pp.x());
+            yStat.add(pp.y());
+            hStat.add(unwrappedHeadingDeg);
+
+            // FTC Dashboard only: Pinpoint x, y, heading + stats
+            TelemetryPacket packet = new TelemetryPacket();
+            packet.put("Pinpoint x (in)", pp.x());
+            packet.put("Pinpoint y (in)", pp.y());
+            packet.put("Pinpoint heading (deg)", Math.toDegrees(pp.heading()));
+            packet.put("Stats period (s)", statsTimer.seconds());
+            packet.put("Stats samples", xStat.n);
+            putStats(packet, "x (in)", xStat);
+            putStats(packet, "y (in)", yStat);
+            putStats(packet, "heading (deg)", hStat);
+            dashboard.sendTelemetryPacket(packet);
 
             Pose ll = localizer.getLimelightPose();
             if (ll != null) {
@@ -75,5 +157,12 @@ public class LimelightReadTest extends LinearOpMode {
 
             telemetry.update();
         }
+    }
+
+    private void putStats(TelemetryPacket packet, String name, Stat st) {
+        packet.put("Mean " + name, st.mean());
+        packet.put("Min " + name, st.n == 0 ? 0 : st.min);
+        packet.put("Max " + name, st.n == 0 ? 0 : st.max);
+        packet.put("Range " + name, st.range());
     }
 }

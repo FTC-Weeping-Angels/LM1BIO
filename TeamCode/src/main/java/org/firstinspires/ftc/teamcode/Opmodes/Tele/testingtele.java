@@ -34,8 +34,6 @@ public class testingtele extends LinearOpMode {
     private static final double HOOD_ADJUST_STEP = 0.01;
     private static final double HOOD_TRIGGER_THRESHOLD = 0.5;
     private static final double TURRET_AIM_OFFSET_STEP_DEG = 1.0;
-    public static double PINPOINT_X_OFFSET_IN = 3.1;
-    public static double PINPOINT_Y_OFFSET_IN = -6.9;
 
     private static final double HIVE_SELECTION_Y_IN = 70.75; // matches ShooterTuningTeleOp
     private static final double DASHBOARD_CENTER_IN = 70.75; // Pedro -> Dashboard display offset

@@ -46,7 +46,7 @@ public class Localizer {
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
         pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.REVERSED, GoBildaPinpointDriver.EncoderDirection.REVERSED);
-        pinpoint.setOffsets(3.1,-6.9,DistanceUnit.INCH);
+        pinpoint.setOffsets(3.1982,-6.7594, DistanceUnit.INCH);
 
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.pipelineSwitch(9); // your AprilTag pipeline index: Default: ALL
