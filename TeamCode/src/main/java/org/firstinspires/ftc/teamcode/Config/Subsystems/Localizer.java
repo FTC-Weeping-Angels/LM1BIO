@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.seattlesolvers.solverslib.geometry.Pose2d;
@@ -25,15 +26,20 @@ import org.firstinspires.ftc.teamcode.Util.CustomMaths;
  * </ul>
  * Pinpoint hardware config must stay identical to pedro/Constants.java localizerConfig.
  */
+@Config
 public class Localizer {
     // Start pose in Pedro coordinates (inches, degrees).
     public static final double START_X_IN = 15, START_Y_IN = 92.1, START_HEADING_DEG = -90;
+    public static double PINPOINT_X_OFFSET_IN = 3.1;
+    public static double PINPOINT_Y_OFFSET_IN = -6.514;
 
     private final CustomMaths maths = new CustomMaths();
     private boolean startPoseSet = false;
     private boolean pinpointReset = false;
 
     private GoBildaPinpointDriver pinpoint;
+    private double appliedPinpointXOffsetIn = Double.NaN;
+    private double appliedPinpointYOffsetIn = Double.NaN;
     private Limelight3A limelight;
     public boolean pinpointReady = false;
     private int currentPipeline = 9;
@@ -171,6 +177,12 @@ public class Localizer {
     }
     public double getHeading() {
         return pinpoint.getHeading(AngleUnit.RADIANS);
+    }
+    public double getVelocityXInchesPerSecond() {
+        return pinpoint.getVelX(DistanceUnit.INCH);
+    }
+    public double getVelocityYInchesPerSecond() {
+        return pinpoint.getVelY(DistanceUnit.INCH);
     }
     public double getAngularVelocity() {
         return pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.RADIANS);

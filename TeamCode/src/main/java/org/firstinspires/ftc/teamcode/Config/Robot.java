@@ -56,7 +56,6 @@ public class Robot {
         s.periodic();
         if (updateShooter) {
             s.shooterspeed();
-            s.shooterspeedFAR();
         }
 
 

@@ -50,7 +50,7 @@ public class testingtele extends LinearOpMode {
     private boolean shooterEnabled = true;
     private boolean previousGamepad1Cross = false;
     private double shooterTargetVelocity = 0;
-    private double shooterVelocityOffset = -5;
+    private double shooterVelocityOffset = 0;
     private double hoodOffset = -0.001;
 
     ElapsedTime waitTime1 = new ElapsedTime();
@@ -89,6 +89,8 @@ public class testingtele extends LinearOpMode {
         Gamepad previousGamepad2 = new Gamepad();
         ElapsedTime servoStartupTimer = new ElapsedTime();
         int servoStartupPhase = 0;
+        ElapsedTime flowerNectarTimer = new ElapsedTime();
+        int flowerNectarPhase = 0;
 
 
         while (!opModeIsActive() && opModeInInit() ) {
@@ -109,17 +111,17 @@ public class testingtele extends LinearOpMode {
 
             // Non-blocking startup sequence: dropdown down, nectar down, dropdown up.
             if (servoStartupPhase == 0) {
-                intake.setdroppos(0.45);
+                intake.setdroppos(0.91);
                 servoStartupTimer.reset();
                 servoStartupPhase = 1;
             } else if (servoStartupPhase == 1
                     && servoStartupTimer.milliseconds() >= SERVO_STARTUP_WAIT_MS) {
-                intake.getnectar().setPosition(0.2);
+                intake.getnectar().setPosition(0.33);
                 servoStartupTimer.reset();
                 servoStartupPhase = 2;
             } else if (servoStartupPhase == 2
                     && servoStartupTimer.milliseconds() >= 800) {
-                intake.setdroppos(0.0);
+                intake.setdroppos(0.69);
                 servoStartupPhase = 3;
             }
 
@@ -127,11 +129,11 @@ public class testingtele extends LinearOpMode {
 
 
             if(currentGamepad1.square && !previousGamepad1.square){
-                localizer.setPose(63, 133, Math.toRadians(-90));
+                localizer.setPose(38, 72, Math.toRadians(0));
             }
 
             if(currentGamepad1.circle && !previousGamepad1.circle){
-                localizer.setPose(59.5, 8.2, Math.toRadians(90));
+                localizer.setPose(113, 72, Math.toRadians(180));
             }
 
 
@@ -201,7 +203,7 @@ public class testingtele extends LinearOpMode {
             drive.updateMotorPowers();
             // Right bumper always runs both motors. Right trigger stops transfer once topball is true.
             if (currentGamepad1.right_bumper) {
-                intake.set(0.8, 0.71, intake.UP);
+                intake.set(1, 0.71, intake.UP);
             } else if (currentGamepad1.right_trigger >= 0.5) {
                 if (!intake.topball().getState()) {
                     intake.set(1, 1);
@@ -227,10 +229,10 @@ public class testingtele extends LinearOpMode {
                 intake.setblockpos(intake.getstopper().getPosition()-0.005);
             }
             if (currentGamepad1.dpad_up) {
-                intake.setdroppos(0.0);
+                intake.setdroppos(0.7);
             }
             if (currentGamepad1.dpad_down) {
-                intake.setdroppos(0.915);
+                intake.setdroppos(0.98);
             }
 
 
@@ -245,26 +247,7 @@ public class testingtele extends LinearOpMode {
             yPos = localizer.getY();
             // Dashboard display only: translate Pedro (origin bottom-left) to Dashboard's field-centered
             // origin. Axes already agree (+X right, +Y up), so no rotation. Localization stays in Pedro.
-            double dashboardX = xPos - DASHBOARD_CENTER_IN;
-            double dashboardY = yPos - DASHBOARD_CENTER_IN;
-            TelemetryPacket dashboardPacket = new TelemetryPacket();
-            dashboardPacket.put("Pinpoint X (in)", xPos);
-            dashboardPacket.put("Pinpoint Y (in)", yPos);
-            dashboardPacket.put("Pinpoint heading (deg)", Math.toDegrees(heading));
-            dashboardPacket.fieldOverlay()
-                    .setStroke("#00A6FF")
-                    .setStrokeWidth(2)
-                    .strokeCircle(dashboardX, dashboardY, 6)
-                    .strokeLine(dashboardX, dashboardY,
-                            dashboardX + 8 * Math.cos(heading),
-                            dashboardY + 8 * Math.sin(heading))
-                    .setStroke("#FF5555")
-                    .strokeCircle(RobotConstants.HP_HIVE_X - DASHBOARD_CENTER_IN,
-                            RobotConstants.HP_HIVE_Y - DASHBOARD_CENTER_IN, 3)
-                    .setStroke("#55FF55")
-                    .strokeCircle(RobotConstants.GARDEN_HIVE_X - DASHBOARD_CENTER_IN,
-                            RobotConstants.GARDEN_HIVE_Y - DASHBOARD_CENTER_IN, 3);
-            dashboard.sendTelemetryPacket(dashboardPacket);
+
 
             // Pedro field centerline: hives share X=64; Garden (y=59) below, HP (y=83) above.
             boolean targetingHpHive = yPos >= HIVE_SELECTION_Y_IN;

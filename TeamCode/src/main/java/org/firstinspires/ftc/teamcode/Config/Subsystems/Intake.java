@@ -148,10 +148,10 @@ public class Intake extends SubsystemBase {
     }
 
     public void setnectarup() {
-        nectar.setPosition(0.635);
+        nectar.setPosition(0.750);
     }
     public void setnectardown() {
-        nectar.setPosition(0.2);
+        nectar.setPosition(0.33);
     }
 
 
@@ -234,11 +234,11 @@ public class Intake extends SubsystemBase {
     public Command flowerdown() { return new InstantCommand(() -> getDropdown().setPosition(0.915), this);
     }
 
-    public Command flowerup() { return new InstantCommand(() ->  getDropdown().setPosition(0), this);
+    public Command flowerup() { return new InstantCommand(() ->  getDropdown().setPosition(0.710), this);
     }
-    public Command nectardown() { return new InstantCommand(() -> getnectar().setPosition(0.2), this);
+    public Command nectardown() { return new InstantCommand(() -> getnectar().setPosition(0.33), this);
     }
-    public Command nectarup() { return new InstantCommand(() -> getnectar().setPosition(0.635), this);
+    public Command nectarup() { return new InstantCommand(() -> getnectar().setPosition(0.750), this);
     }
 
 

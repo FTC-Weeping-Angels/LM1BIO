@@ -9,39 +9,46 @@ public class LookUpTable {
     public LookUpTable(){
 
         // Clamping floor
-        rpm.add(-1000, 1000);
+        rpm.add(-1000, 1910);
         hood.add(-1000, 0.9);
         time.add(-1000, 0.46);
         transferPower.add(-1000, 1.0);
         // New values from firm table
 
 
-        rpm.add(36, 1990);//!!!!!!!!
-        hood.add(36 , 0.83);
+        rpm.add(27, 1920);//!!!!!!!!
+        hood.add(27 , 0.83);
+        time.add(27, 0.5);
 
+        rpm.add(31, 2060);//!!!!!!!!
+        hood.add(31 , 0.83);
+        time.add(31,.68);
 
-        rpm.add(41, 2050);
-        hood.add(41 , 0.79);
+        rpm.add(44, 2090);
+        hood.add(44 , 0.79);
+        time.add(44,.78);
 
-
-        rpm.add(50, 2100);
+        rpm.add(50, 2155);
         hood.add(50, 0.75);
+        time.add(50,.84);
 
+        rpm.add(55, 2200);
+        hood.add(55, 0.72);
+        time.add(55,.87);
 
-        rpm.add(59, 2140);
-        hood.add(62.5, 0.72);
+        rpm.add(65, 2300);
+        hood.add(65 , 0.770);///////
+        time.add(65,.93);
 
+        rpm.add(75, 2405);
+        hood.add(75, 0.750);///////
+        time.add(75,.93);
 
-        rpm.add(72, 2180);
-        hood.add(72 , 0.770);///////
-
-
-        rpm.add(80, 2200);
-        hood.add(80, 0.750);///////
-
-
+        rpm.add(88, 2520);
+        hood.add(88, 0.750);/////
+        time.add(88,.93);
         // Clamping ceiling
-        rpm.add(1000, 2300);
+        rpm.add(1000, 2520);
         hood.add(1000, 0.6);
         time.add(1000, 0.97);
         transferPower.add(1000, 0.5);
