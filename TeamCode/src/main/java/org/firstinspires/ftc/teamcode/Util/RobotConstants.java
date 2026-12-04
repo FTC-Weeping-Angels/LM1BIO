@@ -88,7 +88,7 @@ public class RobotConstants {
     public static double HP_HIVE_X = 58;
     public static double HP_HIVE_Y = 90;
     public static double GARDEN_HIVE_X = 58;
-    public static double GARDEN_HIVE_Y = 59;
+    public static double GARDEN_HIVE_Y = 60;
 
     // SOTM test tuning. Estimate projectile flight time; tune this for the shooter.
     public static double SOTM_FLIGHT_TIME_SEC = 0.4;
