@@ -30,8 +30,6 @@ import org.firstinspires.ftc.teamcode.Util.CustomMaths;
 public class Localizer {
     // Start pose in Pedro coordinates (inches, degrees).
     public static final double START_X_IN = 15, START_Y_IN = 92.1, START_HEADING_DEG = -90;
-    public static double PINPOINT_X_OFFSET_IN = 3.1;
-    public static double PINPOINT_Y_OFFSET_IN = -6.514;
 
     private final CustomMaths maths = new CustomMaths();
     private boolean startPoseSet = false;
