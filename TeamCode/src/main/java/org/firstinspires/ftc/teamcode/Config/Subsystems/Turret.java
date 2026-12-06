@@ -16,6 +16,7 @@ import com.seattlesolvers.solverslib.command.InstantCommand;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.teamcode.Control.LookUpTable;
 import org.firstinspires.ftc.teamcode.Util.RobotConstants;
 
 @Config
@@ -25,6 +26,7 @@ public class Turret extends SubsystemBase {
     private Servo s1, s2;
 
     Mode mode = Mode.fixed;
+    LookUpTable timeDistthing = new LookUpTable();
 
     //TODO: Add turret offsets for driver 2 to update in tele
 
@@ -71,8 +73,8 @@ public class Turret extends SubsystemBase {
         this.velocityX = velocityX; this.velocityY = velocityY;
     }
 
-    public void setSotmFlightTime(double flightTimeSec) {
-        this.flightTimeSec = Math.max(0, flightTimeSec);
+    public void setSotmFlightTime(double hypotnuse) {
+        this.flightTimeSec = Math.max(0, timeDistthing.getTime(hypotnuse));
     }
 
     public double getSotmFlightTime() {
@@ -156,15 +158,16 @@ public class Turret extends SubsystemBase {
                     );
                 }
 
-                targetDeg = Math.toDegrees(odoTarget)-headingDeg;
+                targetDeg = Math.toDegrees(odoTarget)-headingDeg + 180;
                 break;
             case sotm:
                 double goalX = targetingHpHive ? hpHiveGoal.first+xOffset : gardenHiveGoal.first+xOffset;
                 double goalY = targetingHpHive ? hpHiveGoal.second+yOffset : gardenHiveGoal.second+yOffset;
+                setSotmFlightTime(Math.hypot(goalY - pose.second, goalX - pose.first));
                 double predictedGoalX = goalX - velocityX*flightTimeSec;
                 double predictedGoalY = goalY - velocityY*flightTimeSec;
                 odoTarget = Math.atan2(predictedGoalY-pose.second, predictedGoalX-pose.first);
-                targetDeg = Math.toDegrees(odoTarget)-headingDeg;
+                targetDeg = Math.toDegrees(odoTarget)-headingDeg + 180;
                 break;
 
             case fixed:
@@ -172,7 +175,7 @@ public class Turret extends SubsystemBase {
         }
 
 
-        setAngle(targetDeg + closeoffset + faroffset + aimOffsetDeg);
+        setAngle(targetDeg + closeoffset + faroffset + aimOffsetDeg);//`180` is rotating the turret by 180deg forward.
     }
 
 
