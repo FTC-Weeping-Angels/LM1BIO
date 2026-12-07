@@ -238,12 +238,12 @@ public class testingtele extends LinearOpMode {
             drive.leftRearPower = Range.clip(drive.Speed + drive.Strafe + drive.Turn, -1, 1);
             drive.rightRearPower = Range.clip(drive.Speed - drive.Strafe - drive.Turn, -1, 1);
             drive.updateMotorPowers();
-            // Right bumper starts a three-second intake burst on each press.
-            if (intakeBurstActive && intakeBurstTimer.seconds() < INTAKE_BURST_DURATION_SECONDS) {
-                intake.set(1, 0.71, intake.UP);
-            } else if (intakeBurstActive) {
+            if (intakeBurstActive && intakeBurstTimer.seconds() >= INTAKE_BURST_DURATION_SECONDS) {
                 intakeBurstActive = false;
-                intake.set(0, 0);
+            }
+            // Pause only the timed right-bumper burst while the turret crosses its wrap boundary.
+            if (intakeBurstActive && !turret.isWrapping()) {
+                intake.set(1, 0.71, intake.UP);
             } else if (currentGamepad1.right_trigger >= 0.5) {
                 if (!intake.topball().getState()) {
                     intake.set(1, 1);

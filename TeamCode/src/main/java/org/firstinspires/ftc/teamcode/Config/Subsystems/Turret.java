@@ -10,6 +10,7 @@ import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.AnalogInput;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 import com.seattlesolvers.solverslib.command.Command;
 import com.seattlesolvers.solverslib.command.InstantCommand;
@@ -31,8 +32,13 @@ public class Turret extends SubsystemBase {
     //TODO: Add turret offsets for driver 2 to update in tele
 
     public static double p = 0.023, maxDelta;
+    /** Maximum commanded servo-position change per second (normalized 0.0–1.0 servo units). */
+    public static double MAX_SERVO_RATE_UNITS_PER_SECOND = 1.45;
+    /** Servo position jump used to recognize a command crossing the turret's wrap boundary. */
+    public static double TURRET_WRAP_POSITION_JUMP_THRESHOLD = 0.8;
 
     private double servoUnitsPerDegree = 1.0 / 368;
+    private final ElapsedTime servoRateTimer = new ElapsedTime();
 
     // Keep the existing target selector and aiming math; source both goals from constants.
     private Pair<Double, Double> hpHiveGoal = new Pair<>(
@@ -111,6 +117,8 @@ public class Turret extends SubsystemBase {
         s2 = hardwareMap.servo.get("servo2");
 
         this.targetingHpHive = targetingHpHive;
+        cachedServoPos = s1.getPosition();
+        servoRateTimer.reset();
     }
 
     /**
@@ -220,16 +228,41 @@ public class Turret extends SubsystemBase {
     private double cachedServoPos = Double.NaN;
 
     private double posTemp = 0;
+    private double previousTargetServoPos = Double.NaN;
+    private boolean wrapping = false;
+
+    public boolean isWrapping() {
+        return wrapping;
+    }
 
     private void setAngle(double angle) {
         posTemp = interpolateAngle(angle);
         if (Double.isNaN(posTemp)) return;
 
-        if (Double.isNaN(cachedServoPos) || Math.abs(posTemp - cachedServoPos) > servoCacheTolerance) {
-            s1.setPosition(posTemp);
-            s2.setPosition(posTemp);
+        if (!Double.isNaN(previousTargetServoPos)
+                && Math.abs(posTemp - previousTargetServoPos) >= TURRET_WRAP_POSITION_JUMP_THRESHOLD) {
+            wrapping = true;
+        }
+        previousTargetServoPos = posTemp;
 
-            cachedServoPos = posTemp;
+        if (Double.isNaN(cachedServoPos)) {
+            cachedServoPos = s1.getPosition();
+            servoRateTimer.reset();
+        }
+
+        double maxStep = Math.max(0.0, MAX_SERVO_RATE_UNITS_PER_SECOND) * servoRateTimer.seconds();
+        double positionError = posTemp - cachedServoPos;
+        double nextPosition = cachedServoPos + Range.clip(positionError, -maxStep, maxStep);
+        servoRateTimer.reset();
+
+        if (Math.abs(nextPosition - cachedServoPos) > servoCacheTolerance) {
+            s1.setPosition(nextPosition);
+            s2.setPosition(nextPosition);
+
+            cachedServoPos = nextPosition;
+        }
+        if (wrapping && Math.abs(posTemp - cachedServoPos) <= servoCacheTolerance) {
+            wrapping = false;
         }
     }
 
