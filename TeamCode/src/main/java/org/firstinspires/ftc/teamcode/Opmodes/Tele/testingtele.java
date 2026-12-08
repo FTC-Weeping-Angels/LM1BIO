@@ -73,6 +73,8 @@ public class testingtele extends LinearOpMode {
     private boolean intakeBurstActive = false;
     private final ElapsedTime nectarDropdownTimer = new ElapsedTime();
     private int nectarDropdownPhase = 0;
+    private final ElapsedTime gamepad2IntakeTimer = new ElapsedTime();
+    private int gamepad2IntakePhase = 0;
     @Override
     public void runOpMode() {
 
@@ -221,10 +223,29 @@ public class testingtele extends LinearOpMode {
                 shooterVelocityOffset -= SHOOTER_VELOCITY_ADJUST_STEP;
             }
             if (currentGamepad2.dpad_left && !previousGamepad2.dpad_left) {
-                intake.setnectarup();
+                intake.setdroppos(0.99);
+                gamepad2IntakeTimer.reset();
+                gamepad2IntakePhase = 1;
             }
             if (currentGamepad2.dpad_right && !previousGamepad2.dpad_right) {
-                intake.setnectardown();
+                intake.setdroppos(0.99);
+                gamepad2IntakeTimer.reset();
+                gamepad2IntakePhase = 2;
+            }
+            if ((gamepad2IntakePhase == 1 || gamepad2IntakePhase == 2)
+                    && gamepad2IntakeTimer.milliseconds() >= NECTAR_DROPDOWN_DELAY_MS) {
+                if (gamepad2IntakePhase == 1) {
+                    intake.setnectardown();
+                    gamepad2IntakePhase = 0;
+                } else {
+                    intake.setnectarup();
+                    gamepad2IntakeTimer.reset();
+                    gamepad2IntakePhase = 3;
+                }
+            } else if (gamepad2IntakePhase == 3
+                    && gamepad2IntakeTimer.milliseconds() >= NECTAR_DROPDOWN_DELAY_MS) {
+                intake.setdroppos(0.710);
+                gamepad2IntakePhase = 0;
             }
             previousGamepad2LeftBumper = currentGamepad2.left_bumper;
             previousGamepad2RightBumper = currentGamepad2.right_bumper;
