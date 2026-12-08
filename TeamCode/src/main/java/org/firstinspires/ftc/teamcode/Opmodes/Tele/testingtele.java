@@ -119,7 +119,7 @@ public class testingtele extends LinearOpMode {
 
             // Non-blocking startup sequence: dropdown down, nectar down, dropdown up.
             if (servoStartupPhase == 0) {
-                intake.setdroppos(0.91);
+                intake.setdroppos(0.99);
                 servoStartupTimer.reset();
                 servoStartupPhase = 1;
             } else if (servoStartupPhase == 1
@@ -129,7 +129,7 @@ public class testingtele extends LinearOpMode {
                 servoStartupPhase = 2;
             } else if (servoStartupPhase == 2
                     && servoStartupTimer.milliseconds() >= 800) {
-                intake.setdroppos(0.72);
+                intake.setdroppos(0.7);
                 servoStartupPhase = 3;
             }
 
@@ -244,7 +244,7 @@ public class testingtele extends LinearOpMode {
                 }
             } else if (gamepad2IntakePhase == 3
                     && gamepad2IntakeTimer.milliseconds() >= NECTAR_DROPDOWN_DELAY_MS) {
-                intake.setdroppos(0.710);
+                    intake.setdroppos(0.7);
                 gamepad2IntakePhase = 0;
             }
             previousGamepad2LeftBumper = currentGamepad2.left_bumper;

@@ -24,6 +24,7 @@ import org.firstinspires.ftc.teamcode.Util.OpModeCommand;
 @Config
 public class twotipauto extends OpModeCommand {
 
+    public static boolean debug = false;
     public static double SHOOTER_TARGET_VELOCITY_TICKS_PER_SEC = 1720;
     public static double SHOOTER_HOOD_POSITION = 0.9;
 
@@ -33,6 +34,7 @@ public class twotipauto extends OpModeCommand {
     Robot r;
     private shootersauce shooter;
     private boolean shooterControlEnabled = false;
+    private String currentPathName = "Preload shot";
     CommandScheduler scheduler;
     public static double distanceINCH;
 
@@ -60,6 +62,7 @@ public class twotipauto extends OpModeCommand {
                 }),
                 new SequentialCommandGroup(
 
+                        markPath("Preload shot"),
                         shooter.setvelo(SHOOTER_TARGET_VELOCITY_TICKS_PER_SEC),
                         new InstantCommand(() -> shooterControlEnabled = true),
                         r.t.autoTurretAngle(-94),
@@ -72,6 +75,7 @@ public class twotipauto extends OpModeCommand {
                         new WaitCommand(500),
                         r.i.transfer(),
                         new WaitCommand(500),
+                        markPath("preloadtogarden"),
                         new ParallelCommandGroup(
                                 r.i.intakeUntilTopBall(),
                                 new FollowPath(r, paths.next()) // preload to garden pickup
@@ -79,6 +83,7 @@ public class twotipauto extends OpModeCommand {
                         new WaitCommand(200),
                         r.t.autoTurretAngle(-148),
                         r.s.setvelo(1215),
+                        markPath("gardentohpflower"),
                         new FollowPath(r, paths.next()), //gotohptoshoot
                         //r.i.idle(),
                         r.s.sethood(0.815),
@@ -93,6 +98,7 @@ public class twotipauto extends OpModeCommand {
                         r.s.sethood(0.81),
                         new WaitCommand(400),
 
+                        markPath("intakeHPflower"),
                         new ParallelCommandGroup(
                                 r.i.intakeUntilTopBall(),
                                 new FollowPath(r, paths.next(), 0.99) // intake HP flower
@@ -105,6 +111,7 @@ public class twotipauto extends OpModeCommand {
                         r.i.idle(),
 
 
+                        markPath("togardenflower"),
                         new ParallelCommandGroup(
                                 r.i.intakeUntilTopBall(),
                                 new FollowPath(r, paths.next(), .99) // intake garden flower
@@ -113,6 +120,7 @@ public class twotipauto extends OpModeCommand {
                         r.t.autoTurretAngle(51.9),
                         shooter.setvelo(1205),
                         r.s.sethood(0.79),
+                        markPath("depogardenflower"),
                         new FollowPath(r, paths.next()), //shootgardenflower
                         // shoot
 
@@ -123,6 +131,7 @@ public class twotipauto extends OpModeCommand {
                         r.t.autoTurretAngle(0),
                         r.i.idle(),
                         r.i.nectardown(),
+                        markPath("park"),
                         new FollowPath(r, paths.next()), //park
                         r.i.flowerup(),
                         new InstantCommand(() -> {
@@ -134,18 +143,38 @@ public class twotipauto extends OpModeCommand {
         );
     }
 
+    private InstantCommand markPath(String pathName) {
+        return new InstantCommand(() -> currentPathName = pathName);
+    }
+
     @Override
     public void loop() {
         scheduler.run();
         r.i.updateBallDetectionLed();
+        distanceINCH = r.t.distanceToGoal(r.f.pose().x(), r.f.pose().y());
+        telemetry.clearAll();
+        telemetry.addData("path", currentPathName);
         telemetry.addData("x", r.f.pose().x());
         telemetry.addData("y", r.f.pose().y());
         telemetry.addData("heading", Math.toDegrees(r.f.pose().heading()));
-        telemetry.addData("shooter target (ticks/s)", shooter.getTargetVelocity());
-        telemetry.addData("shooter measured (ticks/s)", shooter.getbottomshooter().getVelocity());
-        telemetry.addData("shooter motor power", shooter.getbottomshooter().getPower());
-        telemetry.addData("shooter hood position", shooter.gethood().getPosition());
-        telemetry.addData("tvalue", r.f.parametricCompletion());
+        telemetry.addData("path finished", "%.1f%%", r.f.parametricCompletion() * 100.0);
+        if (debug) {
+            telemetry.addData("shooter control", shooterControlEnabled ? "ON" : "OFF");
+            telemetry.addData("shooter distance", distanceINCH);
+            telemetry.addData("shooter target (ticks/s)", shooter.getTargetVelocity());
+            telemetry.addData("bottom measured (ticks/s)", shooter.getbottomshooter().getVelocity());
+            telemetry.addData("front measured (ticks/s)", shooter.getfrontshooter().getVelocity());
+            telemetry.addData("bottom shooter power", shooter.getbottomshooter().getPower());
+            telemetry.addData("front shooter power", shooter.getfrontshooter().getPower());
+            telemetry.addData("hood position", shooter.gethood().getPosition());
+            telemetry.addData("turret target hive", r.t.getTargetName());
+            telemetry.addData("turret target angle", r.t.getTargetAngle());
+            telemetry.addData("turret servo position", r.t.getServoPosition());
+            telemetry.addData("flower position", r.i.getDropdown().getPosition());
+            telemetry.addData("nectar position", r.i.getNectarPosition());
+            telemetry.addData("blocker position", r.i.getstopper().getPosition());
+            telemetry.addData("top ball sensor", r.i.topball().getState());
+        }
 
         telemetry.update();
     }

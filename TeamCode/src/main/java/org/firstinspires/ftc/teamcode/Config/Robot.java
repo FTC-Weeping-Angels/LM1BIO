@@ -1,4 +1,6 @@
 package org.firstinspires.ftc.teamcode.Config;
+import android.util.Pair;
+
 import com.pedropathing.follower.Follower;
 
 import com.pedropathing.math.Pose;
@@ -52,6 +54,7 @@ public class Robot {
         f.update();
         i.periodic();
         i.updateBallDetectionLed();
+        t.setPose(new Pair<>(f.pose().x(), f.pose().y()), Math.toDegrees(f.pose().heading()));
         t.update();
         s.periodic();
         if (updateShooter) {

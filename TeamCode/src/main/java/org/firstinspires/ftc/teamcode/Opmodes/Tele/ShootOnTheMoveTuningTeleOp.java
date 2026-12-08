@@ -75,7 +75,7 @@ public class ShootOnTheMoveTuningTeleOp extends LinearOpMode {
 
                 // Match testingtele's startup servo sequence: flower down, nectar down, flower up.
                 if (servoStartupPhase == 0) {
-                    intake.setdroppos(0.91);
+                    intake.setdroppos(0.99);
                     servoStartupTimer.reset();
                     servoStartupPhase = 1;
                 } else if (servoStartupPhase == 1
@@ -85,7 +85,7 @@ public class ShootOnTheMoveTuningTeleOp extends LinearOpMode {
                     servoStartupPhase = 2;
                 } else if (servoStartupPhase == 2
                         && servoStartupTimer.milliseconds() >= 800) {
-                    intake.setdroppos(0.69);
+                    intake.setdroppos(0.7);
                     servoStartupPhase = 3;
                 }
 
@@ -164,7 +164,7 @@ public class ShootOnTheMoveTuningTeleOp extends LinearOpMode {
                     intake.setdroppos(0.7);
                 }
                 if (current1.dpad_down) {
-                    intake.setdroppos(0.98);
+                    intake.setdroppos(0.99);
                 }
 
                 localizer.update();
