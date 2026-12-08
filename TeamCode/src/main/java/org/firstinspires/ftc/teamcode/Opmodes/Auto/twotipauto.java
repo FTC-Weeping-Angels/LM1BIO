@@ -153,29 +153,9 @@ public class twotipauto extends OpModeCommand {
         r.i.updateBallDetectionLed();
         distanceINCH = r.t.distanceToGoal(r.f.pose().x(), r.f.pose().y());
         telemetry.clearAll();
-        telemetry.addData("path", currentPathName);
-        telemetry.addData("x", r.f.pose().x());
-        telemetry.addData("y", r.f.pose().y());
-        telemetry.addData("heading", Math.toDegrees(r.f.pose().heading()));
-        telemetry.addData("path finished", "%.1f%%", r.f.parametricCompletion() * 100.0);
-        if (debug) {
-            telemetry.addData("shooter control", shooterControlEnabled ? "ON" : "OFF");
-            telemetry.addData("shooter distance", distanceINCH);
-            telemetry.addData("shooter target (ticks/s)", shooter.getTargetVelocity());
-            telemetry.addData("bottom measured (ticks/s)", shooter.getbottomshooter().getVelocity());
-            telemetry.addData("front measured (ticks/s)", shooter.getfrontshooter().getVelocity());
-            telemetry.addData("bottom shooter power", shooter.getbottomshooter().getPower());
-            telemetry.addData("front shooter power", shooter.getfrontshooter().getPower());
-            telemetry.addData("hood position", shooter.gethood().getPosition());
-            telemetry.addData("turret target hive", r.t.getTargetName());
-            telemetry.addData("turret target angle", r.t.getTargetAngle());
-            telemetry.addData("turret servo position", r.t.getServoPosition());
-            telemetry.addData("flower position", r.i.getDropdown().getPosition());
-            telemetry.addData("nectar position", r.i.getNectarPosition());
-            telemetry.addData("blocker position", r.i.getstopper().getPosition());
-            telemetry.addData("top ball sensor", r.i.topball().getState());
-        }
-
+        r.autoTelemetry(telemetry, currentPathName);
+        r.setDebug(debug);
+        r.debug(telemetry, shooter);
         telemetry.update();
     }
 

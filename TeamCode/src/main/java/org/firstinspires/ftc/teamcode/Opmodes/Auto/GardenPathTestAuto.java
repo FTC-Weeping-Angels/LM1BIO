@@ -171,28 +171,9 @@ public class GardenPathTestAuto extends OpModeCommand {
         scheduler.run();
         r.i.updateBallDetectionLed();
         telemetry.clearAll();
-        telemetry.addData("path", currentPathName);
-        telemetry.addData("x", r.f.pose().x());
-        telemetry.addData("y", r.f.pose().y());
-        telemetry.addData("heading", Math.toDegrees(r.f.pose().heading()));
-        telemetry.addData("path finished", "%.1f%%", r.f.parametricCompletion() * 100.0);
-        if (debug) {
-            telemetry.addData("shooter control", shooterControlEnabled ? "ON" : "OFF");
-            telemetry.addData("shooter distance", shooterDistance);
-            telemetry.addData("LUT target (ticks/s)", shooterTargetVelocity);
-            telemetry.addData("bottom measured (ticks/s)", r.s.getbottomshooter().getVelocity());
-            telemetry.addData("front measured (ticks/s)", r.s.getfrontshooter().getVelocity());
-            telemetry.addData("bottom shooter power", r.s.getbottomshooter().getPower());
-            telemetry.addData("front shooter power", r.s.getfrontshooter().getPower());
-            telemetry.addData("hood position", r.s.gethood().getPosition());
-            telemetry.addData("turret target hive", r.t.getTargetName());
-            telemetry.addData("turret target angle", r.t.getTargetAngle());
-            telemetry.addData("turret servo position", r.t.getServoPosition());
-            telemetry.addData("flower position", r.i.getDropdown().getPosition());
-            telemetry.addData("nectar position", r.i.getNectarPosition());
-            telemetry.addData("blocker position", r.i.getstopper().getPosition());
-            telemetry.addData("top ball sensor", r.i.topball().getState());
-        }
+        r.autoTelemetry(telemetry, currentPathName);
+        r.setDebug(debug);
+        r.debug(telemetry);
         telemetry.update();
     }
 

@@ -7,6 +7,9 @@ import com.pedropathing.math.Pose;
 import com.pedropathing.utils.Timer;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.shootersauce;
@@ -25,6 +28,10 @@ public class Robot {
     public Alliance a;
     final Timer loop = new Timer();
     public static Pose endPose;
+
+    private boolean debug = false;
+    private double loopMs = 0;
+    private final ElapsedTime loopTimer = new ElapsedTime();
 
 
 
@@ -48,6 +55,8 @@ public class Robot {
 
     /** Runs the robot updates, optionally leaving shooter motor control to the caller. */
     public void periodic(boolean updateShooter) {
+        loopMs = loopTimer.milliseconds();
+        loopTimer.reset();
         if(loop.milliseconds() % 5 == 0) {
             hub.clearBulkCache();
         }
@@ -65,4 +74,74 @@ public class Robot {
     }
 
     public void stop() {endPose = f.pose(); }
+
+    // ---- telemetry ----
+
+    /** Standard auto telemetry. */
+    public void autoTelemetry(Telemetry tel, String pathName) {
+        tel.addData("path", pathName);
+        tel.addData("x", f.pose().x());
+        tel.addData("y", f.pose().y());
+        tel.addData("heading", Math.toDegrees(f.pose().heading()));
+        tel.addData("path finished", "%.1f%%", f.parametricCompletion() * 100.0);
+    }
+
+    /** Standard tele telemetry (static: tele does not build a Robot). */
+    public static void teleTelemetry(Telemetry tel, double x, double y, double heading,
+                                     boolean turretOn, double aimOffsetDeg, double velOffset) {
+        tel.addData("x:", x);
+        tel.addData("y:", y);
+        tel.addData("heading:", heading);
+        tel.addData("turret", turretOn ? "ON" : "OFF (target 0 deg)");
+        tel.addData("turret aim offset (G2 bumpers)", "%.1f deg", aimOffsetDeg);
+        tel.addData("shooter velocity offset (G2 dpad up/down)", "%+.0f ticks/s", velOffset);
+    }
+
+    // ---- debug ----
+
+    public void setDebug(boolean set) { debug = set; }
+
+    /** Adds debug lines if debug is on. Caller does telemetry.update(). */
+    public void debug(Telemetry telemetry) { debug(telemetry, s); }
+
+    /** Same, for opmodes that run their own shootersauce. */
+    public void debug(Telemetry telemetry, shootersauce shooter) {
+        if (debug) addDebug(telemetry, loopMs, t.distanceToGoal(f.pose().x(), f.pose().y()), shooter, t, i);
+    }
+
+    /** Debug lines for any set of subsystems (also used by opmodes that don't build a Robot). */
+    public static void addDebug(Telemetry tel, double loopMs, double distanceIn,
+                                shootersauce sh, Turret tu, Intake in) {
+        tel.addLine("Time Control:");
+        tel.addData("Loop Time (ms): ", loopMs);
+        tel.addLine();
+
+        tel.addLine("Shooter:");
+        tel.addData("Distance to goal (in): ", distanceIn);
+        tel.addData("Target (ticks/s): ", sh.getTargetVelocity());
+        tel.addData("Bottom measured: ", sh.getbottomshooter().getVelocity());
+        tel.addData("Front measured: ", sh.getfrontshooter().getVelocity());
+        tel.addData("Bottom power: ", sh.getbottomshooter().getPower());
+        tel.addData("Front power: ", sh.getfrontshooter().getPower());
+        tel.addData("Hood position: ", sh.gethood().getPosition());
+        tel.addData("PID P/I: ", "%.6f / %.6f", shootersauce.P, shootersauce.I);
+        tel.addData("FF kV/kS: ", "%.6f / %.6f", shootersauce.kV, shootersauce.kS);
+        tel.addLine();
+
+        tel.addLine("Turret:");
+        tel.addData("Target hive: ", tu.getTargetName());
+        tel.addData("Target angle (deg): ", tu.getTargetAngle());
+        tel.addData("Calculated angle (deg): ", tu.getCalculatedAngleByPosition());
+        tel.addData("Servo position: ", tu.getServoPosition());
+        tel.addData("Aim offset (deg): ", tu.getAimOffsetDeg());
+        tel.addData("Wrapping: ", tu.isWrapping());
+        tel.addLine();
+
+        tel.addLine("Intake:");
+        tel.addData("Flower position: ", in.getDropdown().getPosition());
+        tel.addData("Nectar position: ", in.getNectarPosition());
+        tel.addData("Blocker position: ", in.getstopper().getPosition());
+        tel.addData("Top ball sensor: ", in.topball().getState());
+        tel.addLine();
+    }
 }

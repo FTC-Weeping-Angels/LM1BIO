@@ -15,6 +15,7 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+import org.firstinspires.ftc.teamcode.Config.Robot;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Localizer;
@@ -28,6 +29,7 @@ import org.firstinspires.ftc.teamcode.Util.RobotConstants;
 @TeleOp(name="testing", group="Linear OpMode")
 @Config
 public class testingtele extends LinearOpMode {
+    public static boolean debug = false;
     private static final double SHOOTER_VELOCITY_ADJUST_STEP = 25.0;
     private static final double MAX_SHOOTER_VELOCITY_TICKS_PER_SEC = 5200.0;
     private static final double SERVO_STARTUP_WAIT_MS = 250.0;
@@ -244,7 +246,7 @@ public class testingtele extends LinearOpMode {
                 }
             } else if (gamepad2IntakePhase == 3
                     && gamepad2IntakeTimer.milliseconds() >= NECTAR_DROPDOWN_DELAY_MS) {
-                    intake.setdroppos(0.7);
+                intake.setdroppos(0.7);
                 gamepad2IntakePhase = 0;
             }
             previousGamepad2LeftBumper = currentGamepad2.left_bumper;
@@ -289,9 +291,6 @@ public class testingtele extends LinearOpMode {
             if (currentGamepad1.dpad_right) {
                 intake.setblockpos(intake.getstopper().getPosition()-0.005);
             }
-            telemetry.addData("droppos", intake.getDropdown().getPosition());
-            telemetry.addData("topball raw state", intake.topball().getState());
-            telemetry.addData("stopperpos", intake.getstopper().getPosition());
 
             double heading = localizer.getHeading();
             double angularVelocity = localizer.getAngularVelocity();
@@ -328,32 +327,9 @@ public class testingtele extends LinearOpMode {
                 shooterTargetVelocity = 0;
                 shooter.stopShooter();
             }
-            // Telemetry
-            telemetry.addData("X:", xPos);
-            telemetry.addData("Y:", yPos);
-            telemetry.addData("Heading:", heading);
-            telemetry.addData("loop time (ms)", looptime);
-            telemetry.addData("turret", turretEnabled ? "ON" : "OFF (target 0 deg)");
-            if (!turretEnabled) {
-                telemetry.addData("manual turret angle (deg)", Turret.MANUAL_TARGET_ANGLE_DEG);
-            }
-            telemetry.addData("turret target (y < 70.75 selects Garden Hive)", turret.getTargetName());
-            telemetry.addData("turret target angle (deg)", turret.getTargetAngle());
-            telemetry.addData("turret calculated position angle (deg)",
-                    turret.getCalculatedAngleByPosition());
-            telemetry.addData("turret servo position", turret.getServoPosition());
-            telemetry.addData("turret aim offset (G2 bumpers)", "%.1f deg",
-                    turret.getAimOffsetDeg());
-            telemetry.addData("distance from goal (in)", distanceINCH);
-            telemetry.addData("shooter (gamepad 1 cross)", shooterEnabled ? "ON" : "OFF");
-            telemetry.addData("lookup shooter velocity target", shooterTable.getRPM(distanceINCH));
-            telemetry.addData("shooter velocity offset (G2 dpad up/down)",
-                    "%+.0f ticks/s", shooterVelocityOffset);
-            telemetry.addData("adjusted shooter velocity target", shooterTargetVelocity);
-            telemetry.addData("applied hood position", "%.3f", appliedHoodPosition);
-            telemetry.addData("measured shooter velocity", shooter.getbottomshooter().getVelocity());
-            telemetry.addData("shooter PID P/I, kV/kS", "%.5f / %.5f, %.6f / %.5f",
-                    shootersauce.P, shootersauce.I, shootersauce.kV, shootersauce.kS);
+            Robot.teleTelemetry(telemetry, xPos, yPos, heading, turretEnabled,
+                    turret.getAimOffsetDeg(), shooterVelocityOffset);
+            if (debug) Robot.addDebug(telemetry, looptime, distanceINCH, shooter, turret, intake);
             telemetry.update();
             localizer.update();
 
