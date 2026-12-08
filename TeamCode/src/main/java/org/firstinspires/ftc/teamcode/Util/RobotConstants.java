@@ -85,7 +85,7 @@ public class RobotConstants {
 
     // Turret field targets: PEDRO coordinates (inches, origin bottom-left, +X right, +Y up).
     // Consumed directly by Turret and compared against Pedro/Pinpoint poses; never convert again.
-    public static double HP_HIVE_X = 58;
+    public static double HP_HIVE_X = 60;
     public static double HP_HIVE_Y = 90;
     public static double GARDEN_HIVE_X = 58;
     public static double GARDEN_HIVE_Y = 60;

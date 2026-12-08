@@ -231,11 +231,14 @@ public class Intake extends SubsystemBase {
     public Command idle() { return new InstantCommand(() -> set(0,0,UP), this);
     }
 
-    public Command flowerdown() { return new InstantCommand(() -> getDropdown().setPosition(0.915), this);
-    }
+    public Command flowerdown() { return new InstantCommand(() -> setdroppos(0.99), this);}
 
-    public Command flowerup() { return new InstantCommand(() ->  getDropdown().setPosition(0.710), this);
-    }
+    public Command flowerup() { return new InstantCommand(() -> setdroppos(0.7), this);}
+
+    public Command blockerOn() { return new InstantCommand(() -> setblockpos(DOWN), this);} // dont allow pass
+
+    public Command blockerOff() { return new InstantCommand(() -> setblockpos(UP), this);} // allow pass
+
     public Command nectardown() { return new InstantCommand(() -> getnectar().setPosition(0.33), this);
     }
     public Command nectarup() { return new InstantCommand(() -> getnectar().setPosition(0.750), this);

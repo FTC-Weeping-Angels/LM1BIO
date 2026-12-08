@@ -34,6 +34,8 @@ public class testingtele extends LinearOpMode {
     private static final double HOOD_ADJUST_STEP = 0.01;
     private static final double HOOD_TRIGGER_THRESHOLD = 0.5;
     private static final double TURRET_AIM_OFFSET_STEP_DEG = 1.0;
+    private static final double INTAKE_BURST_DURATION_SECONDS = 1.1;
+    private static final double NECTAR_DROPDOWN_DELAY_MS = 300.0;
 
     private static final double HIVE_SELECTION_Y_IN = 70.75; // matches ShooterTuningTeleOp
     private static final double DASHBOARD_CENTER_IN = 70.75; // Pedro -> Dashboard display offset
@@ -67,6 +69,12 @@ public class testingtele extends LinearOpMode {
     private boolean previousGamepad2RightBumper = false;
     private boolean turretEnabled = false;
     private boolean previousGamepad1Triangle = false;
+    private final ElapsedTime intakeBurstTimer = new ElapsedTime();
+    private boolean intakeBurstActive = false;
+    private final ElapsedTime nectarDropdownTimer = new ElapsedTime();
+    private int nectarDropdownPhase = 0;
+    private final ElapsedTime gamepad2IntakeTimer = new ElapsedTime();
+    private int gamepad2IntakePhase = 0;
     @Override
     public void runOpMode() {
 
@@ -111,17 +119,17 @@ public class testingtele extends LinearOpMode {
 
             // Non-blocking startup sequence: dropdown down, nectar down, dropdown up.
             if (servoStartupPhase == 0) {
-                intake.setdroppos(0.91);
+                intake.setdroppos(0.99);
                 servoStartupTimer.reset();
                 servoStartupPhase = 1;
             } else if (servoStartupPhase == 1
                     && servoStartupTimer.milliseconds() >= SERVO_STARTUP_WAIT_MS) {
-                intake.getnectar().setPosition(0.33);
+                intake.getnectar().setPosition(0.345);
                 servoStartupTimer.reset();
                 servoStartupPhase = 2;
             } else if (servoStartupPhase == 2
                     && servoStartupTimer.milliseconds() >= 800) {
-                intake.setdroppos(0.69);
+                intake.setdroppos(0.7);
                 servoStartupPhase = 3;
             }
 
@@ -132,7 +140,13 @@ public class testingtele extends LinearOpMode {
                 localizer.setPose(38, 72, Math.toRadians(0));
             }
 
-            if(currentGamepad1.circle && !previousGamepad1.circle){
+            //gamepad2
+
+            if(currentGamepad2.circle && !previousGamepad2.circle){ //gardencorner
+                localizer.setPose(113, 72, Math.toRadians(180));
+            }
+
+            if(currentGamepad2.square && !previousGamepad2.square){ //hpcorner
                 localizer.setPose(113, 72, Math.toRadians(180));
             }
 
@@ -143,6 +157,31 @@ public class testingtele extends LinearOpMode {
             previousGamepad2.copy(currentGamepad2);
             currentGamepad1.copy(gamepad1);
             currentGamepad2.copy(gamepad2);
+
+            if (currentGamepad1.right_bumper && !previousGamepad1.right_bumper) {
+                intakeBurstTimer.reset();
+                intakeBurstActive = true;
+            }
+
+            if (currentGamepad1.dpad_down && !previousGamepad1.dpad_down) {
+                intake.setdroppos(0.99);
+                nectarDropdownTimer.reset();
+                nectarDropdownPhase = 1;
+            } else if (currentGamepad1.dpad_up && !previousGamepad1.dpad_up) {
+                intake.setnectardown();
+                nectarDropdownTimer.reset();
+                nectarDropdownPhase = 2;
+            }
+
+            if (nectarDropdownPhase != 0
+                    && nectarDropdownTimer.milliseconds() >= NECTAR_DROPDOWN_DELAY_MS) {
+                if (nectarDropdownPhase == 1) {
+                    intake.setnectarup();
+                } else {
+                    intake.setdroppos(0.7);
+                }
+                nectarDropdownPhase = 0;
+            }
 
             if (currentGamepad2.left_trigger >= HOOD_TRIGGER_THRESHOLD
                     && previousGamepad2.left_trigger < HOOD_TRIGGER_THRESHOLD) {
@@ -184,10 +223,29 @@ public class testingtele extends LinearOpMode {
                 shooterVelocityOffset -= SHOOTER_VELOCITY_ADJUST_STEP;
             }
             if (currentGamepad2.dpad_left && !previousGamepad2.dpad_left) {
-                intake.setnectarup();
+                intake.setdroppos(0.99);
+                gamepad2IntakeTimer.reset();
+                gamepad2IntakePhase = 1;
             }
             if (currentGamepad2.dpad_right && !previousGamepad2.dpad_right) {
-                intake.setnectardown();
+                intake.setdroppos(0.99);
+                gamepad2IntakeTimer.reset();
+                gamepad2IntakePhase = 2;
+            }
+            if ((gamepad2IntakePhase == 1 || gamepad2IntakePhase == 2)
+                    && gamepad2IntakeTimer.milliseconds() >= NECTAR_DROPDOWN_DELAY_MS) {
+                if (gamepad2IntakePhase == 1) {
+                    intake.setnectardown();
+                    gamepad2IntakePhase = 0;
+                } else {
+                    intake.setnectarup();
+                    gamepad2IntakeTimer.reset();
+                    gamepad2IntakePhase = 3;
+                }
+            } else if (gamepad2IntakePhase == 3
+                    && gamepad2IntakeTimer.milliseconds() >= NECTAR_DROPDOWN_DELAY_MS) {
+                    intake.setdroppos(0.7);
+                gamepad2IntakePhase = 0;
             }
             previousGamepad2LeftBumper = currentGamepad2.left_bumper;
             previousGamepad2RightBumper = currentGamepad2.right_bumper;
@@ -201,8 +259,11 @@ public class testingtele extends LinearOpMode {
             drive.leftRearPower = Range.clip(drive.Speed + drive.Strafe + drive.Turn, -1, 1);
             drive.rightRearPower = Range.clip(drive.Speed - drive.Strafe - drive.Turn, -1, 1);
             drive.updateMotorPowers();
-            // Right bumper always runs both motors. Right trigger stops transfer once topball is true.
-            if (currentGamepad1.right_bumper) {
+            if (intakeBurstActive && intakeBurstTimer.seconds() >= INTAKE_BURST_DURATION_SECONDS) {
+                intakeBurstActive = false;
+            }
+            // Pause only the timed right-bumper burst while the turret crosses its wrap boundary.
+            if (intakeBurstActive && !turret.isWrapping()) {
                 intake.set(1, 0.71, intake.UP);
             } else if (currentGamepad1.right_trigger >= 0.5) {
                 if (!intake.topball().getState()) {
@@ -228,15 +289,6 @@ public class testingtele extends LinearOpMode {
             if (currentGamepad1.dpad_right) {
                 intake.setblockpos(intake.getstopper().getPosition()-0.005);
             }
-            if (currentGamepad1.dpad_up) {
-                intake.setdroppos(0.7);
-            }
-            if (currentGamepad1.dpad_down) {
-                intake.setdroppos(0.98);
-            }
-
-
-
             telemetry.addData("droppos", intake.getDropdown().getPosition());
             telemetry.addData("topball raw state", intake.topball().getState());
             telemetry.addData("stopperpos", intake.getstopper().getPosition());
