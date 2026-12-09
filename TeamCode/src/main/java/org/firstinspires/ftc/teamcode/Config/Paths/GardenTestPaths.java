@@ -1,94 +1,124 @@
 package org.firstinspires.ftc.teamcode.Config.Paths;
 
+import com.pedropathing.api.Paths;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.pedropathing.paths.interpolator.Interpolator;
 
-/** Paths for the movement and turret-tracking autonomous. */
+/** Paths for the Garden Path test autonomous. */
 public class GardenTestPaths {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    public final Pose startPose = poseFactory.of(39.5, 10.8, 270);
-    private final Pose preloadShoot1ToGarden = poseFactory.of(7.0926, 10.4455, 270);
-    private final Pose preloadShoot1ToGardenControl1 = poseFactory.of(7.5184, 31.4342, 0);
-    private final Pose gardenToShoot2 = poseFactory.of(37.1159, 20.3837, 85);
-    private final Pose gardenToShoot2Segment1Heading = poseFactory.of(37.1159, 20.3837, 270);
-    private final Pose gardenToShoot2Segment2Start = poseFactory.of(37.1159, 20.3837, -90);
-    private final Pose gardenToShoot2Segment2End = poseFactory.of(37.1159, 20.3837, 85);
-    private final Pose shoot2ToCross = poseFactory.of(38.2689, 121.9106, 86.5634);
-    private final Pose shoot2ToCrossControl1 = poseFactory.of(33.4095, 40.9891, 0);
-    private final Pose crossToShoot3 = poseFactory.of(46.8484, 117.9734, 90);
-    private final Pose shoot3ToFlowerShoot4 = poseFactory.of(46.9413, 128, 90);
-    private final Pose shoot4ToBack = poseFactory.of(46.887, 121.6613, 90);
-    private final Pose backToAlliance = poseFactory.of(26.4, 133.2199, 180);
-    private final Pose backToAllianceControl1 = poseFactory.of(36.545, 126.702, 0);
-    private final Pose backToAllianceControl2 = poseFactory.of(36.0426, 134.0303, 0);
+    public final Pose startPose = poseFactory.of(38.2, 8.85, 90);
+    private final Pose preloadToShoot1 = poseFactory.of(35.902, 12.3449, 180);
+    private final Pose shoot1ToGardenStart = poseFactory.of(35.902, 12.3449, 180);
+    private final Pose shoot1ToGarden = poseFactory.of(7.5, 8.85, 180);
+    private final Pose shoot1ToGardenControl1 = poseFactory.of(33.7977, 8.4139, 0);
+    private final Pose gardenToShoot2 = poseFactory.of(36.9192, 14.8374, 85);
+    private final Pose gardenToShoot2Segment1Heading = poseFactory.of(36.9192, 14.8374, 180);
+    private final Pose gardenToShoot2Segment2Start = poseFactory.of(36.9192, 14.8374, 180);
+    private final Pose gardenToShoot2Segment2End = poseFactory.of(36.9192, 14.8374, 85);
+    private final Pose shoot2ToCrossShoot3 = poseFactory.of(38.2689, 121.9106, 86.5634);
+    private final Pose shoot2ToCrossShoot3Control1 = poseFactory.of(33.4095, 40.9891, 0);
+    private final Pose shoot3ToFlower = poseFactory.of(46.9413, 128.4, 90);
+    private final Pose shoot3ToFlowerControl1 = poseFactory.of(47.8477, 118.1526, 0);
+    private final Pose flowerToBackShoot4 = poseFactory.of(38.7327, 122.9992, 90);
+    private final Pose back4ToAlliance = poseFactory.of(26.4, 133.2199, 180);
+    private final Pose back4ToAllianceControl1 = poseFactory.of(36.545, 126.702, 0);
+    private final Pose back4ToAllianceControl2 = poseFactory.of(36.0426, 134.0303, 0);
     private final Pose allianceToBack2 = poseFactory.of(33.7423, 127.0188, 180);
-    private final Pose back2ToShoot5 = poseFactory.of(37.3067, 20.3542, 90.5881);
-    private final Pose back2ToShoot5Control1 = poseFactory.of(36.4954, 99.3991, 0);
-    private final Pose shoot5ToPark = poseFactory.of(10.3598, 91.0844, 110.8559);
+    private final Pose back2ToShoot5 = poseFactory.of(36.9418, 14.5468, 100.516);
+    private final Pose back2ToShoot5Control1 = poseFactory.of(38.2808, 103.8859, 0);
+    private final Pose back2ToShoot5Control2 = poseFactory.of(33.1967, 34.7221, 0);
+    private final Pose shoot5ToAlign2 = poseFactory.of(23.8161, 41.225, 157.4518);
+    private final Pose shoot5ToAlign2Control1 = poseFactory.of(31.7645, 37.9248, 0);
+    private final Pose align2ToFlower2 = poseFactory.of(15.8, 46.9, 180);
+    private final Pose align2ToFlower2Control1 = poseFactory.of(18.7078, 49.0474, 0);
+    private final Pose flower2ToShoot6Start = poseFactory.of(15.8, 46.9, 180);
+    private final Pose flower2ToShoot6 = poseFactory.of(37.1628, 15.1183, 120);
+    private final Pose shoot6ToPark = poseFactory.of(11.3522, 91.0735, 108.7684);
 
     private int index = 0;
-    private static final int PATH_COUNT = 10;
+    private static final int PATH_COUNT = 13;
 
-    public Path preloadShoot1ToGarden() {
-        return com.pedropathing.api.Paths.curve(startPose, preloadShoot1ToGardenControl1, preloadShoot1ToGarden)
-                .linear(startPose, preloadShoot1ToGarden);
+    public Path preloadToShoot1() {
+        return Paths.line(startPose, preloadToShoot1).constant(preloadToShoot1);
+    }
+
+    public Path shoot1ToGarden() {
+        return Paths.curve(shoot1ToGardenStart, shoot1ToGardenControl1, shoot1ToGarden)
+                .linear(shoot1ToGardenStart, shoot1ToGarden);
     }
 
     public Path gardenToShoot2() {
-        return com.pedropathing.api.Paths.line(preloadShoot1ToGarden, gardenToShoot2)
+        return Paths.line(shoot1ToGarden, gardenToShoot2)
                 .heading(Interpolator.piecewise()
                         .until(0.6749, Interpolator.constant(gardenToShoot2Segment1Heading))
-                        .until(1, Interpolator.linear(gardenToShoot2Segment2Start, gardenToShoot2Segment2End)));
+                        .until(1, Interpolator.linear(
+                                gardenToShoot2Segment2Start, gardenToShoot2Segment2End)));
     }
 
-    public Path shoot2ToCross() {
-        return com.pedropathing.api.Paths.curve(gardenToShoot2, shoot2ToCrossControl1, shoot2ToCross).tangent();
+    public Path shoot2ToCrossShoot3() {
+        return Paths.curve(gardenToShoot2, shoot2ToCrossShoot3Control1, shoot2ToCrossShoot3).tangent();
     }
 
-    public Path crossToShoot3() {
-        return com.pedropathing.api.Paths.line(shoot2ToCross, crossToShoot3).constant(crossToShoot3);
+    public Path shoot3ToFlower() {
+        return Paths.curve(shoot2ToCrossShoot3, shoot3ToFlowerControl1, shoot3ToFlower)
+                .constant(shoot3ToFlower);
     }
 
-    public Path shoot3ToFlowerShoot4() {
-        return com.pedropathing.api.Paths.line(crossToShoot3, shoot3ToFlowerShoot4).constant(shoot3ToFlowerShoot4);
+    public Path flowerToBackShoot4() {
+        return Paths.line(shoot3ToFlower, flowerToBackShoot4).constant(flowerToBackShoot4);
     }
 
-    public Path shoot4ToBack() {
-        return com.pedropathing.api.Paths.line(shoot3ToFlowerShoot4, shoot4ToBack).constant(shoot4ToBack);
-    }
-
-    public Path backToAlliance() {
-        return com.pedropathing.api.Paths.curve(shoot4ToBack, backToAllianceControl1, backToAllianceControl2, backToAlliance)
-                .constant(backToAlliance);
+    public Path back4ToAlliance() {
+        return Paths.curve(flowerToBackShoot4, back4ToAllianceControl1,
+                back4ToAllianceControl2, back4ToAlliance).constant(back4ToAlliance);
     }
 
     public Path allianceToBack2() {
-        return com.pedropathing.api.Paths.line(backToAlliance, allianceToBack2).constant(allianceToBack2);
+        return Paths.line(back4ToAlliance, allianceToBack2).constant(allianceToBack2);
     }
 
     public Path back2ToShoot5() {
-        return com.pedropathing.api.Paths.curve(allianceToBack2, back2ToShoot5Control1, back2ToShoot5).reverseTangent();
+        return Paths.curve(allianceToBack2, back2ToShoot5Control1,
+                back2ToShoot5Control2, back2ToShoot5).reverseTangent();
     }
 
-    public Path shoot5ToPark() {
-        return com.pedropathing.api.Paths.line(back2ToShoot5, shoot5ToPark).tangent();
+    public Path shoot5ToAlign2() {
+        return Paths.curve(back2ToShoot5, shoot5ToAlign2Control1, shoot5ToAlign2).tangent();
+    }
+
+    public Path align2ToFlower2() {
+        return Paths.curve(shoot5ToAlign2, align2ToFlower2Control1, align2ToFlower2)
+                .constant(align2ToFlower2);
+    }
+
+    public Path flower2ToShoot6() {
+        return Paths.line(flower2ToShoot6Start, flower2ToShoot6)
+                .linear(flower2ToShoot6Start, flower2ToShoot6);
+    }
+
+    public Path shoot6ToPark() {
+        return Paths.line(flower2ToShoot6, shoot6ToPark).tangent();
     }
 
     public Path next() {
         switch (index++) {
-            case 0: return preloadShoot1ToGarden();
-            case 1: return gardenToShoot2();
-            case 2: return shoot2ToCross();
-            case 3: return crossToShoot3();
-            case 4: return shoot3ToFlowerShoot4();
-            case 5: return shoot4ToBack();
-            case 6: return backToAlliance();
+            case 0: return preloadToShoot1();
+            case 1: return shoot1ToGarden();
+            case 2: return gardenToShoot2();
+            case 3: return shoot2ToCrossShoot3();
+            case 4: return shoot3ToFlower();
+            case 5: return flowerToBackShoot4();
+            case 6: return back4ToAlliance();
             case 7: return allianceToBack2();
             case 8: return back2ToShoot5();
-            case 9: return shoot5ToPark();
+            case 9: return shoot5ToAlign2();
+            case 10: return align2ToFlower2();
+            case 11: return flower2ToShoot6();
+            case 12: return shoot6ToPark();
             default: return null;
         }
     }

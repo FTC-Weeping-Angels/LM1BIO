@@ -65,9 +65,8 @@ public class Robot {
         i.updateBallDetectionLed();
         t.setPose(new Pair<>(f.pose().x(), f.pose().y()), Math.toDegrees(f.pose().heading()));
         t.update();
-        s.periodic();
         if (updateShooter) {
-            s.shooterspeed();
+            s.periodic();
         }
 
 

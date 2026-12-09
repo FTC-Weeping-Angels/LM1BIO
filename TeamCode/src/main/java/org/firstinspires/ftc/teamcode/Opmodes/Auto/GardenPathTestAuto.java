@@ -35,7 +35,7 @@ public class GardenPathTestAuto extends OpModeCommand {
     private boolean shooterControlEnabled;
     private double shooterDistance;
     private double shooterTargetVelocity;
-    private String currentPathName = "Preload shot";
+    private String currentPathName = "Preload to Shoot 1";
 
     @Override
     public void initialize() {
@@ -57,16 +57,13 @@ public class GardenPathTestAuto extends OpModeCommand {
         scheduler = CommandScheduler.getInstance();
 
         scheduler.schedule(
-                new RunCommand(() -> r.periodic(false)),
+                new RunCommand(() -> r.periodic(shooterControlEnabled)),
                 new RunCommand(() -> {
                     r.t.setTargetingHpHive(r.f.pose().y() >= HIVE_SELECTION_Y_IN);
                     shooterDistance = r.t.distanceToGoal(
                             r.f.pose().x(), r.f.pose().y());
                     shooterTargetVelocity = shooterTable.getRPM(shooterDistance);
                     r.s.getTargetRPM(shooterTargetVelocity);
-                    if (shooterControlEnabled) {
-                        r.s.shooterspeed();
-                    }
                 }),
                 new SequentialCommandGroup(
                         r.i.idle(),
@@ -84,52 +81,50 @@ public class GardenPathTestAuto extends OpModeCommand {
         shooterDistance = r.t.distanceToGoal(r.f.pose().x(), r.f.pose().y());
         shooterTargetVelocity = shooterTable.getRPM(shooterDistance);
         r.s.getTargetRPM(shooterTargetVelocity);
+        r.i.set(0, 0);
         shooterControlEnabled = true;
         scheduler.schedule(new SequentialCommandGroup(
-                markPath("Preload shot"),
-                //TODO: TUNE CHARGEUP TIME
-                new WaitCommand(500),
-                shoot(), // Shoot preload at the start pose.
-                markPath("preloadShoot1ToGarden"),
+                markPath("preloadToShoot1"),
+                new FollowPath(r, paths.next()),
+                new WaitCommand(800),
+                markPath("Shoot 1"),
+                shoot(), // Shoot preload at the Shoot 1 pose.
+                markPath("shoot1ToGarden"),
                 new ParallelCommandGroup(
                         r.i.intake(),
-                        new FollowPath(r, paths.next().with(Constants.foresightConfig.maxPathSpeed.at(0.75))) // Intake while moving to the garden.
+                        new FollowPath(r, paths.next()
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.9)))
                 ),
-                new WaitCommand(400),
+                new WaitCommand(200),
                 markPath("gardenToShoot2"),
                 new FollowPath(r, paths.next()),
                 new WaitCommand(600),
-                // Shoot at Shoot 2 is intentionally disabled for now.
-                // shoot(),
-                markPath("shoot2ToCross"),
+                // Shoot 2 is intentionally skipped.
+                markPath("shoot2ToCrossShoot3"),
                 new FollowPath(r, paths.next()),
                 new WaitCommand(400),
-                markPath("crossToShoot3"),
-                new FollowPath(r, paths.next()),
                 new WaitCommand(300),
                 markPath("Shoot 3"),
                 r.i.flowerdown(),
-                shoot(), // Shoot at Shoot 3.
-                markPath("shoot3ToFlowerShoot4"),
+                shoot(),
+                markPath("shoot3ToFlower"),
                 new ParallelCommandGroup(
                         r.i.intakeUntilTopBall(),
                         new FollowPath(r, paths.next()
-                                .with(Constants.foresightConfig.maxPathSpeed.at(0.50)),
-                                .99) // Shoot 3 to Flower Shoot 4.
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.50)), .99)
                 ),
                 new WaitCommand(1100),
                 markPath("Shoot 4"),
-                shoot(), // Shoot at Shoot 4.
-                markPath("shoot4ToBack"),
+                shoot(),
+                markPath("flowerToBackShoot4"),
                 new FollowPath(r, paths.next()),
                 r.i.flowerup(),
                 new WaitCommand(200),
-                markPath("backToAlliance"),
+                markPath("back4ToAlliance"),
                 new ParallelCommandGroup(
                         r.i.intake(),
                         new FollowPath(r, paths.next()
-                                .with(Constants.foresightConfig.maxPathSpeed.at(.75)),
-                                .99) // Turn intake on while moving back to alliance.
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), .99)
                 ),
                 new WaitCommand(400),
                 markPath("allianceToBack2"),
@@ -138,8 +133,24 @@ public class GardenPathTestAuto extends OpModeCommand {
                 new FollowPath(r, paths.next()),
                 new WaitCommand(600),
                 markPath("Shoot 5"),
-                shoot(), // Shoot at Shoot 5.
-                markPath("shoot5ToPark"),
+                shoot(),
+                markPath("shoot5ToAlign2"),
+                r.i.flowerdown(),
+                new FollowPath(r, paths.next()),
+                markPath("align2ToFlower2"),
+                new ParallelCommandGroup(
+                        r.i.intakeUntilTopBall(),
+                        new FollowPath(r, paths.next()
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), .99)
+                ),
+                new WaitCommand(500),
+                markPath("flower2ToShoot6"),
+                new FollowPath(r, paths.next()),
+                new WaitCommand(600),
+                markPath("Shoot 6"),
+                shoot(),
+                r.i.flowerup(),
+                markPath("shoot6ToPark"),
                 new FollowPath(r, paths.next()),
                 r.i.idle(),
                 new InstantCommand(() -> {
@@ -157,13 +168,23 @@ public class GardenPathTestAuto extends OpModeCommand {
         return new SequentialCommandGroup(
                 new InstantCommand(() -> shooterControlEnabled = true),
                 r.i.transfer(),
-                new WaitCommand(600)
+                new WaitCommand(1000)
         );
     }
 
     @Override
     public void init_loop() {
         scheduler.run();
+        if (gamepad1.right_bumper) {
+            r.i.set(1, 0, r.i.UP);
+        } else if (gamepad1.right_trigger >= 0.5) {
+            r.i.set(1, 0);
+        } else if (gamepad1.left_trigger >= 0.5) {
+            r.i.set(-1, 0, r.i.UP);
+        } else {
+            r.i.set(0, 0);
+        }
+        r.i.updateBallDetectionLed();
     }
 
     @Override

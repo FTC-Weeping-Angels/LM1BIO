@@ -21,7 +21,7 @@ import com.seattlesolvers.solverslib.command.SubsystemBase;
 
 @Config
 public class Intake extends SubsystemBase {
-    public static double TOP_BALL_TRANSFER_DELAY_MS = 700;
+    public static double TOP_BALL_TRANSFER_DELAY_MS = 825;
     public static double TOP_BALL_INTAKE_TIMEOUT_MS = 2500;
 
     private DcMotor intake1, intake2;
@@ -36,7 +36,7 @@ public class Intake extends SubsystemBase {
     private static final double MAX_VOLTS = 3.3;
     private static final double MAX_DISTANCE_MM = 1000.0;
 
-    private double DOWN = 0.64; //STOP
+    public double DOWN = 0.64; //STOP
     public double UP = 0.76; //shoot!!!
 
     public Intake(HardwareMap hardwareMap){
@@ -171,7 +171,7 @@ public class Intake extends SubsystemBase {
     public Servo getnectar() {
         return nectar;
     }
-    public Command transfer(){ return new InstantCommand(() -> set(1,1,UP), this);
+    public Command transfer(){ return new InstantCommand(() -> set(1,.9,UP), this);
     }
 
     /**
@@ -225,7 +225,7 @@ public class Intake extends SubsystemBase {
         };
     }
 
-    public Command intake(){ return new InstantCommand(() -> set(1,DOWN), this);
+    public Command intake(){ return new InstantCommand(() -> set(1, 0.5, DOWN), this);
     }
 
     public Command idle() { return new InstantCommand(() -> set(0,0,UP), this);

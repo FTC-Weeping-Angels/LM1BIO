@@ -14,6 +14,7 @@ import com.qualcomm.robotcore.hardware.ServoImplEx;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.seattlesolvers.solverslib.command.Command;
 import com.seattlesolvers.solverslib.command.InstantCommand;
+import com.seattlesolvers.solverslib.command.RunCommand;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 import com.seattlesolvers.solverslib.controller.PIDFController;
 
@@ -76,6 +77,17 @@ public class shootersauce extends SubsystemBase {
         botshooter.setPower((controller.calculate(velocity, targetvelo) + (kV * targetvelo + kS) )* comp);
        frontshooter.setPower((controller.calculate(velocity, targetvelo) + (kV * targetvelo + kS) )* comp);
 
+    }
+
+    /** Updates shooter motor power during the robot's regular subsystem loop. */
+    @Override
+    public void periodic() {
+        shooterspeed();
+    }
+
+    /** Command for continuously updating shooter motor power while scheduled. */
+    public Command runShooterSpeed() {
+        return new RunCommand(this::shooterspeed, this);
     }
 
 
