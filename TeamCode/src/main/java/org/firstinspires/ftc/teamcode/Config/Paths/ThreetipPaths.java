@@ -33,9 +33,9 @@ public class ThreetipPaths {
     private final Pose back2ToShoot5Control2 = poseFactory.of(33.1967, 34.7221, 0);
     private final Pose shoot5ToAlign2 = poseFactory.of(23.8161, 41.225, 157.4518);
     private final Pose shoot5ToAlign2Control1 = poseFactory.of(31.7645, 37.9248, 0);
-    private final Pose align2ToFlower2 = poseFactory.of(15.411, 47.707, 180);
+    private final Pose align2ToFlower2 = poseFactory.of(16.2, 47.7389, 180);
     private final Pose align2ToFlower2Control1 = poseFactory.of(18.7078, 49.0474, 0);
-    private final Pose flower2ToShoot6Start = poseFactory.of(15.411, 47.707, 180);
+    private final Pose flower2ToShoot6Start = poseFactory.of(15.6, 47.7389, 180);
     private final Pose flower2ToShoot6 = poseFactory.of(37.1628, 15.1183, 120);
     private final Pose shoot6ToPark = poseFactory.of(11.3522, 91.0735, 108.7684);
 

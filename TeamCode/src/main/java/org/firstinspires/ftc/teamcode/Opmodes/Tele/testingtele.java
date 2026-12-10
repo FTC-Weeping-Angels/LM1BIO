@@ -84,7 +84,7 @@ public class testingtele extends LinearOpMode {
         drive.init(hardwareMap);
         this.intake = new Intake(hardwareMap);
         turret = new Turret(hardwareMap, true);
-        turret.setMode(Turret.Mode.fixed);
+        turret.setMode(Turret.Mode.odo);
         turret.setTargetDegrees(Turret.MANUAL_TARGET_ANGLE_DEG);
         shooter = new shootersauce(hardwareMap);
         shooterTable = new LookUpTable();
@@ -131,7 +131,7 @@ public class testingtele extends LinearOpMode {
                 servoStartupPhase = 2;
             } else if (servoStartupPhase == 2
                     && servoStartupTimer.milliseconds() >= 800) {
-                intake.setdroppos(0.7);
+                intake.setdroppos(1);
                 servoStartupPhase = 3;
             }
 

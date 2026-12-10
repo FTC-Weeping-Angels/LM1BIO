@@ -1,0 +1,223 @@
+package org.firstinspires.ftc.teamcode.Opmodes.Auto;
+
+import android.util.Pair;
+
+import com.acmerobotics.dashboard.config.Config;
+import com.pedropathing.paths.Path;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.seattlesolvers.solverslib.command.Command;
+import com.seattlesolvers.solverslib.command.CommandScheduler;
+import com.seattlesolvers.solverslib.command.InstantCommand;
+import com.seattlesolvers.solverslib.command.ParallelCommandGroup;
+import com.seattlesolvers.solverslib.command.ParallelDeadlineGroup;
+import com.seattlesolvers.solverslib.command.RunCommand;
+import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
+import com.seattlesolvers.solverslib.command.WaitCommand;
+
+import org.firstinspires.ftc.teamcode.Config.Commands.FollowPath;
+import org.firstinspires.ftc.teamcode.Config.Paths.OptimizedThreeTipPaths;
+import org.firstinspires.ftc.teamcode.Config.Robot;
+import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
+import org.firstinspires.ftc.teamcode.Control.LookUpTable;
+import org.firstinspires.ftc.teamcode.Util.Alliance;
+import org.firstinspires.ftc.teamcode.Util.OpModeCommand;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
+
+/** Three tip autonomous using the optimized route. */
+@Autonomous(name = "Optimized 3 Tip Auto", group = "Autonomous")
+@Config
+public class OptimizedThreeTipAuto extends OpModeCommand {
+    public static boolean debug = false;
+    private static final double HIVE_SELECTION_Y_IN = 70.75;
+    private static final double STARTING_SHOOTER_HOOD_POSITION = 0.9;
+
+    private Robot r;
+    private CommandScheduler scheduler;
+    private OptimizedThreeTipPaths paths;
+    private final LookUpTable shooterTable = new LookUpTable();
+    private boolean shooterControlEnabled;
+    private double shooterDistance;
+    private double shooterTargetVelocity;
+    private String currentPathName = "Preload to Shoot 1";
+
+    @Override
+    public void initialize() {
+        r = new Robot(hardwareMap, Alliance.BLUE);
+        r.s.stopShooter();
+        paths = new OptimizedThreeTipPaths();
+        r.f.setPose(paths.startPose);
+        r.f.update();
+        r.t.setPose(new Pair<>(r.f.pose().x(), r.f.pose().y()),
+                Math.toDegrees(r.f.pose().heading()));
+        r.t.setMode(Turret.Mode.odo);
+        shooterControlEnabled = false;
+        r.i.flowerup();
+        r.i.nectarup();
+        r.i.blockerOn();
+
+        scheduler = CommandScheduler.getInstance();
+        scheduler.reset();
+        scheduler = CommandScheduler.getInstance();
+        scheduler.schedule(
+                new RunCommand(() -> r.periodic(shooterControlEnabled)),
+                new RunCommand(() -> {
+                    r.t.setTargetingHpHive(r.f.pose().y() >= HIVE_SELECTION_Y_IN);
+                    shooterDistance = r.t.distanceToGoal(r.f.pose().x(), r.f.pose().y());
+                    shooterTargetVelocity = shooterTable.getRPM(shooterDistance);
+                    r.s.getTargetRPM(shooterTargetVelocity);
+                }),
+                new SequentialCommandGroup(
+                        r.i.idle(),
+                        r.i.blockerOn(),
+                        r.i.flowerup(),
+                        r.i.nectarup(),
+                        r.s.sethood(STARTING_SHOOTER_HOOD_POSITION)
+                )
+        );
+    }
+
+    @Override
+    public void start() {
+        r.t.setTargetingHpHive(r.f.pose().y() >= HIVE_SELECTION_Y_IN);
+        shooterDistance = r.t.distanceToGoal(r.f.pose().x(), r.f.pose().y());
+        shooterTargetVelocity = shooterTable.getRPM(shooterDistance);
+        r.s.getTargetRPM(shooterTargetVelocity);
+        r.i.set(0, 0);
+        shooterControlEnabled = true;
+
+        scheduler.schedule(new SequentialCommandGroup(
+                markPath("preloadToShoot1"),
+                new FollowPath(r, paths.next()),
+                new WaitCommand(600),
+                markPath("Shoot 1"),
+                shoot(),
+
+                markPath("shoot1ToGarden"),
+                new ParallelCommandGroup(
+                        r.i.intake(),
+                        new FollowPath(r, paths.next()
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.92)
+                ),
+                markPath("gardenToShoot2"),
+                new FollowPath(r, paths.next()),
+                new WaitCommand(600),
+                markPath("Shoot 2"),
+                // shoot(), // Enable Shoot 2 after tuning.
+
+                markPath("shoot2ToCrossShoot3"),
+                new ParallelDeadlineGroup(
+                        new FollowPath(r, paths.next()),
+                        new SequentialCommandGroup(new WaitCommand(400), r.i.flowerdown())
+                ),
+
+                new WaitCommand(600),
+                markPath("Shoot 3"),
+                shoot(),
+
+                markPath("shoot3ToFlowerShoot4"),
+                intakeAlongPath(paths.next(), 0.92),
+                new WaitCommand(600),
+                markPath("Shoot 4"),
+                new InstantCommand(() -> shooterControlEnabled = true),
+                r.i.transfer(),
+                new WaitCommand(1800),
+                r.i.flowerup(),
+                new WaitCommand(200),
+
+                markPath("shoot4ToAlliance"),
+                new ParallelCommandGroup(
+                        r.i.intake(),
+                        new FollowPath(r, paths.next()
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.92)
+                ),
+                new WaitCommand(400),
+                markPath("allianceToBack1Shoot5"),
+                new FollowPath(r, paths.next()),
+                new WaitCommand(600),
+                markPath("Shoot 5"),
+                // shoot(), // Enable Shoot 5 after tuning.
+
+                markPath("back1Shoot5ToShoot6"),
+                new FollowPath(r, paths.next()),
+                markPath("Shoot 6"),
+                r.i.flowerdown(),
+                shoot(),
+
+                markPath("shoot6ToFlower2"),
+                new ParallelCommandGroup(
+                        r.i.intake(),
+                        new FollowPath(r, paths.next()
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.92)
+                ),
+                new WaitCommand(400),
+                markPath("flower2ToShoot7"),
+                new FollowPath(r, paths.next()),
+                new WaitCommand(600),
+                markPath("Shoot 7"),
+                shoot(),
+                r.i.flowerup(),
+
+                markPath("shoot7ToPark"),
+                new FollowPath(r, paths.next()),
+                r.i.idle(),
+                new InstantCommand(() -> {
+                    shooterControlEnabled = false;
+                    r.s.stopShooter();
+                })
+        ));
+    }
+
+    private Command intakeAlongPath(Path path, double finishConstraint) {
+        return new SequentialCommandGroup(
+                new ParallelDeadlineGroup(new FollowPath(r, path, finishConstraint), r.i.intakeUntilTopBall()),
+                new InstantCommand(() -> r.i.set(0, 0))
+        );
+    }
+
+    private InstantCommand markPath(String pathName) {
+        return new InstantCommand(() -> currentPathName = pathName);
+    }
+
+    private Command shoot() {
+        return new SequentialCommandGroup(
+                new InstantCommand(() -> shooterControlEnabled = true),
+                r.i.transfer(),
+                new WaitCommand(800)
+        );
+    }
+
+    @Override
+    public void init_loop() {
+        scheduler.run();
+        if (gamepad1.right_bumper) {
+            r.i.set(1, 0, r.i.UP);
+        } else if (gamepad1.right_trigger >= 0.5) {
+            r.i.set(1, 0);
+        } else if (gamepad1.left_trigger >= 0.5) {
+            r.i.set(-1, 0, r.i.UP);
+        } else {
+            r.i.set(0, 0);
+        }
+        r.i.updateBallDetectionLed();
+    }
+
+    @Override
+    public void loop() {
+        scheduler.run();
+        r.i.updateBallDetectionLed();
+        telemetry.clearAll();
+        r.autoTelemetry(telemetry, currentPathName);
+        r.setDebug(debug);
+        r.debug(telemetry);
+        telemetry.update();
+    }
+
+    @Override
+    public void stop() {
+        super.stop();
+        if (r != null) {
+            r.s.stopShooter();
+            r.stop();
+        }
+    }
+}
