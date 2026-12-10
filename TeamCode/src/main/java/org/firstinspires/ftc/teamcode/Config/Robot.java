@@ -32,6 +32,8 @@ public class Robot {
     private boolean debug = false;
     private double loopMs = 0;
     private final ElapsedTime loopTimer = new ElapsedTime();
+    private final ElapsedTime autoTimer = new ElapsedTime();
+    private boolean autoTimerStarted = false;
 
 
 
@@ -76,13 +78,37 @@ public class Robot {
 
     // ---- telemetry ----
 
+    /**
+     * Restarts the auto match timer. Only needed if an opmode calls {@link #autoTelemetry} before
+     * {@code start()}; otherwise the timer anchors itself to the first telemetry update, so the
+     * wait between init and start is not counted.
+     */
+    public void resetAutoTimer() {
+        autoTimer.reset();
+        autoTimerStarted = true;
+    }
+
+    /** Seconds since this auto run's timer was anchored (see {@link #resetAutoTimer()}). */
+    public double autoTimeSeconds() {
+        return autoTimerStarted ? autoTimer.seconds() : 0.0;
+    }
+
     /** Standard auto telemetry. */
     public void autoTelemetry(Telemetry tel, String pathName) {
+        if (!autoTimerStarted) {
+            resetAutoTimer();
+        }
+        double autoSeconds = autoTimer.seconds();
+        tel.addData("auto time", "%.1f s (%.1f left of 30)",
+                autoSeconds, Math.max(0.0, 30.0 - autoSeconds));
         tel.addData("path", pathName);
         tel.addData("x", f.pose().x());
         tel.addData("y", f.pose().y());
         tel.addData("heading", Math.toDegrees(f.pose().heading()));
         tel.addData("path finished", "%.1f%%", f.parametricCompletion() * 100.0);
+        // Measured drivetrain speed: let the WaitForStop gate in the autos be verified on video.
+        tel.addData("speed (in/s, rad/s)", "%.2f, %.3f",
+                f.velocity().toVector2D().magnitude(), Math.abs(f.velocity().omega));
     }
 
     /** Standard tele telemetry (static: tele does not build a Robot). */
@@ -141,6 +167,8 @@ public class Robot {
         tel.addData("Nectar position: ", in.getNectarPosition());
         tel.addData("Blocker position: ", in.getstopper().getPosition());
         tel.addData("Top ball sensor: ", in.topball().getState());
+        tel.addData("Intake current (A): ", "%.2f", in.getIntakeAmps());
+        tel.addData("Unjamming: ", in.isUnjamming());
         tel.addLine();
     }
 }

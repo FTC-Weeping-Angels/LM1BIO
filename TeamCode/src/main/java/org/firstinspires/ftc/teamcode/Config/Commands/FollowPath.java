@@ -47,6 +47,9 @@ public class FollowPath extends CommandBase {
 
     /**
      * Decides whether or not to make the robot maintain its position once the path ends.
+     * When enabled, a path cut short by {@link #setCompletionThreshold(double)} finishes the
+     * remaining fraction under the follower's HOLD controller, and an interrupted path brakes
+     * in place.
      *
      * @param holdEnd If the robot should maintain its ending position
      * @return This command for compatibility in command groups
@@ -102,6 +105,19 @@ public class FollowPath extends CommandBase {
 
     @Override
     public void end(boolean interrupted) {
-        //follower.(1);
+        if (!holdEnd) {
+            return;
+        }
+        if (interrupted) {
+            // Cancelled before the path finished (opmode stop, deadline group): brake where we
+            // are instead of letting Pedro coast on to the endpoint unattended.
+            follower.hold(follower.pose());
+        } else if (!follower.atParametricEnd()) {
+            // isFinished() releases at a threshold below 1 (0.975 by default), so the final
+            // fraction of the path was never driven. Close it under HOLD so the robot actually
+            // reaches - and stays at - the endpoint instead of rolling into the next command.
+            follower.hold(path.endPose(), true);
+        }
+        // Otherwise the path ran to completion and Pedro is already holding the endpoint.
     }
 }

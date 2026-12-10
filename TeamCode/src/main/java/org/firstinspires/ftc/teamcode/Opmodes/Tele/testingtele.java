@@ -29,10 +29,9 @@ import org.firstinspires.ftc.teamcode.Util.RobotConstants;
 @TeleOp(name="testing", group="Linear OpMode")
 @Config
 public class testingtele extends LinearOpMode {
-    public static boolean debug = false;
+    public static boolean debug = true;
     private static final double SHOOTER_VELOCITY_ADJUST_STEP = 25.0;
     private static final double MAX_SHOOTER_VELOCITY_TICKS_PER_SEC = 5200.0;
-    private static final double SERVO_STARTUP_WAIT_MS = 250.0;
     private static final double HOOD_ADJUST_STEP = 0.01;
     private static final double HOOD_TRIGGER_THRESHOLD = 0.5;
     private static final double TURRET_AIM_OFFSET_STEP_DEG = 1.0;
@@ -97,10 +96,6 @@ public class testingtele extends LinearOpMode {
         Gamepad previousGamepad1 = new Gamepad();
 
         Gamepad previousGamepad2 = new Gamepad();
-        ElapsedTime servoStartupTimer = new ElapsedTime();
-        int servoStartupPhase = 0;
-        ElapsedTime flowerNectarTimer = new ElapsedTime();
-        int flowerNectarPhase = 0;
 
 
         while (!opModeIsActive() && opModeInInit() ) {
@@ -118,22 +113,6 @@ public class testingtele extends LinearOpMode {
 
 
         while (opModeIsActive() && !isStopRequested()) {
-
-            // Non-blocking startup sequence: dropdown down, nectar down, dropdown up.
-            if (servoStartupPhase == 0) {
-                intake.setdroppos(0.99);
-                servoStartupTimer.reset();
-                servoStartupPhase = 1;
-            } else if (servoStartupPhase == 1
-                    && servoStartupTimer.milliseconds() >= SERVO_STARTUP_WAIT_MS) {
-                intake.getnectar().setPosition(0.345);
-                servoStartupTimer.reset();
-                servoStartupPhase = 2;
-            } else if (servoStartupPhase == 2
-                    && servoStartupTimer.milliseconds() >= 800) {
-                intake.setdroppos(1);
-                servoStartupPhase = 3;
-            }
 
             looptimer.reset();
 
@@ -170,6 +149,13 @@ public class testingtele extends LinearOpMode {
                 nectarDropdownTimer.reset();
                 nectarDropdownPhase = 1;
             } else if (currentGamepad1.dpad_up && !previousGamepad1.dpad_up) {
+                intake.setnectardown();
+                nectarDropdownTimer.reset();
+                nectarDropdownPhase = 2;
+            }
+
+            // Gamepad 1 START: nectar blocker down, then flower up 300 ms later.
+            if (currentGamepad1.start && !previousGamepad1.start) {
                 intake.setnectardown();
                 nectarDropdownTimer.reset();
                 nectarDropdownPhase = 2;

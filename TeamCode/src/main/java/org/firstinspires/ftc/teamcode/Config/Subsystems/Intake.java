@@ -9,7 +9,10 @@ import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
+
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import com.qualcomm.robotcore.util.Range;
 import com.seattlesolvers.solverslib.command.Command;
 import com.seattlesolvers.solverslib.command.CommandBase;
@@ -24,11 +27,48 @@ public class Intake extends SubsystemBase {
     public static double TOP_BALL_TRANSFER_DELAY_MS = 825;
     public static double TOP_BALL_INTAKE_TIMEOUT_MS = 2500;
 
-    private DcMotor intake1, intake2;
+    // ---- jam detection (tune on FTC Dashboard) ----
+    /** Roller current that counts as a jam on a partially drained battery. */
+    public static double JAM_CURRENT_AMPS = 8.5;
+    /**
+     * Roller current that counts as a jam on a fresh battery. Higher pack voltage pushes more
+     * current through the same stalled motor, so the threshold has to rise with the battery.
+     */
+    public static double JAM_CURRENT_AMPS_HIGH_VOLTS = 8.75;
+    /**
+     * Battery voltage at which the higher threshold is used. The voltage is latched when a fresh
+     * intake starts, so load sag mid-intake cannot flip the threshold back and forth.
+     */
+    public static double JAM_VOLTS_THRESHOLD = 12.9;
+    /** Ignore current for this long after intake starts, so inrush is not a jam. */
+    public static double JAM_ARM_DELAY_MS = 250;
+    /** Length of the reverse pulse used to unseat a jammed ball. */
+    public static double JAM_OUTAKE_MS = 60;
+    /** Ignore current for this long after a recovery pulse, so one jam is not retriggered. */
+    public static double JAM_COOLDOWN_MS = 400;
+    /** How often the roller current is sampled. Keeps getCurrent() off the hot path. */
+    public static double JAM_POLL_MS = 20;
+    /** Consecutive over-threshold samples required before recovering. */
+    public static int JAM_CONFIRM_POLLS = 4;
+    /** Power applied to the intake roller during the recovery pulse (reverse = outtake). */
+    public static double JAM_OUTAKE_POWER = -0.50;
+    /**
+     * Transfer power during the recovery pulse. 0 leaves the transfer unpowered; positive values
+     * (try 0.6) keep feeding balls away from the roller while it unseats the jam.
+     */
+    public static double JAM_TRANSFER_POWER = 0.0;
+    /** `ledtransfer` servo position for purple (REV Blinkin VIOLET pattern). */
+    public static double JAM_LED_PURPLE_POS = 0.7275;
+    /** How long the LEDs stay purple each time a jam is detected. */
+    public static double JAM_LED_FLASH_MS = 150;
+
+    private DcMotor intake1;
+    private DcMotorEx intake2;
     private Servo blocker;
     private Servo dropdown, nectar;
     private DigitalChannel topball, bottomball;
     private Servo transferled;
+    private VoltageSensor voltageSensor;
 
     AnalogInput rball;
     AnalogInput lball;
@@ -39,9 +79,17 @@ public class Intake extends SubsystemBase {
     public double DOWN = 0.64; //STOP
     public double UP = 0.76; //shoot!!!
 
+    // Jam detection state. reqBlockPos follows DOWN/UP, so it comes after them.
+    private double reqIntakePower, reqTransferPower, reqBlockPos = DOWN;
+    private double intakeAmps, armAfterMs, batteryVoltage, jamCurrentAmps = JAM_CURRENT_AMPS;
+    private boolean intaking, unjamming, ledFlashing;
+    private int jamHits;
+    private final ElapsedTime jamTimer = new ElapsedTime(), ampPollTimer = new ElapsedTime(),
+            ledFlashTimer = new ElapsedTime();
+
     public Intake(HardwareMap hardwareMap){
         intake1 = hardwareMap.dcMotor.get("transfer");
-        intake2 = hardwareMap.dcMotor.get("intake");
+        intake2 = hardwareMap.get(DcMotorEx.class, "intake");
         intake1.setDirection(DcMotor.Direction.REVERSE);
         intake2.setDirection(DcMotor.Direction.FORWARD);
         blocker = hardwareMap.servo.get("stopper");
@@ -57,7 +105,33 @@ public class Intake extends SubsystemBase {
 //        this.rball = hardwareMap.get(AnalogInput.class, "rball");
 //        this.lball = hardwareMap.get(AnalogInput.class, "lball");
 
+        // The Control Hub / expansion hub exposes a battery voltage sensor here.
+        for (VoltageSensor sensor : hardwareMap.voltageSensor) {
+            this.voltageSensor = sensor;
+            break;
+        }
     }
+
+    /** Battery pack voltage, or 0 if no voltage sensor is configured. */
+    private double readBatteryVoltage() {
+        if (voltageSensor == null) {
+            return 0;
+        }
+        double volts = voltageSensor.getVoltage();
+        return (Double.isFinite(volts) && volts > 0) ? volts : 0;
+    }
+
+    /**
+     * Picks the jam-current threshold from the latched battery voltage. Falls back to the low
+     * threshold when no voltage sensor is available.
+     */
+    private double jamThresholdFor(double volts) {
+        if (volts <= 0) {
+            return JAM_CURRENT_AMPS;
+        }
+        return volts >= JAM_VOLTS_THRESHOLD ? JAM_CURRENT_AMPS_HIGH_VOLTS : JAM_CURRENT_AMPS;
+    }
+    
 
     public double analogvoltage(double voltinput){
         // Convert voltage to distance in millimeters (linear mapping)
@@ -100,6 +174,12 @@ public class Intake extends SubsystemBase {
 
     /** Updates the transfer LED from the top-ball sensor state. */
     public void updateBallDetectionLed() {
+        if (ledFlashing) {
+            if (ledFlashTimer.milliseconds() < JAM_LED_FLASH_MS) {
+                return; // hold purple until the flash finishes
+            }
+            ledFlashing = false;
+        }
         if(topball.getState() && bottomball.getState()) {
             led4ballsdetected();
         }   else if (topball.getState()){
@@ -110,21 +190,116 @@ public class Intake extends SubsystemBase {
         }
     }
 
+    /** Flashes the transfer LED purple once to signal a detected jam. */
+    private void flashJamLed() {
+        ledFlashing = true;
+        ledFlashTimer.reset();
+        transferled.setPosition(JAM_LED_PURPLE_POS);
+    }
+
     public void set(double powerintake, double powertransfer) {
-        intake1.setPower(powertransfer);
-        intake2.setPower(powerintake);
-        //whatever blocker position is to stop balls
-        blocker.setPosition(DOWN); //stopped
+        set(powerintake, powertransfer, DOWN);
     }
 
     /** Sets both the intake and transfer motors to the same power. */
 
 
     public void set(double powerintake, double powertransfer, double pos) {
-        intake1.setPower(powertransfer);
-        intake2.setPower(powerintake);
-        //whatever blocker position is to Allow balls
-        blocker.setPosition(pos);
+        reqIntakePower = powerintake;
+        reqTransferPower = powertransfer;
+        reqBlockPos = pos; //whatever blocker position is to Allow balls
+
+        boolean nowIntaking = powerintake > 0;
+        if (nowIntaking && !intaking) {
+            // Fresh intake: restart the arming delay so inrush is not a jam.
+            jamTimer.reset();
+            armAfterMs = JAM_ARM_DELAY_MS;
+            jamHits = 0;
+            // Latch the pack voltage at start so load sag cannot flip the threshold mid-intake.
+            batteryVoltage = readBatteryVoltage();
+            jamCurrentAmps = jamThresholdFor(batteryVoltage);
+        }
+        if (!nowIntaking) {
+            // Manual outtake/stop always wins over a recovery pulse.
+            unjamming = false;
+            jamHits = 0;
+        }
+        intaking = nowIntaking;
+
+        updateJam();
+        applyOutputs();
+    }
+
+    /** Writes the requested powers, unless a jam recovery pulse is active. */
+    private void applyOutputs() {
+        if (unjamming) {
+            intake2.setPower(JAM_OUTAKE_POWER);
+            intake1.setPower(JAM_TRANSFER_POWER);
+        } else {
+            intake2.setPower(reqIntakePower);
+            intake1.setPower(reqTransferPower);
+        }
+        blocker.setPosition(reqBlockPos);
+    }
+
+    /**
+     * Jam detection state machine. Called from {@link #periodic()} (auto, via Robot.periodic) and
+     * from {@link #set(double, double, double)} (teleop, every loop), so it needs no scheduler.
+     */
+    private void updateJam() {
+        if (!intaking) {
+            return;
+        }
+        if (unjamming) {
+            if (jamTimer.milliseconds() >= JAM_OUTAKE_MS) {
+                unjamming = false;
+                jamHits = 0;
+                jamTimer.reset();
+                armAfterMs = JAM_COOLDOWN_MS;
+                applyOutputs(); // restore the requested powers ("intake again")
+            }
+            return;
+        }
+        if (jamTimer.milliseconds() < armAfterMs) {
+            return;
+        }
+        if (ampPollTimer.milliseconds() < JAM_POLL_MS) {
+            return;
+        }
+        ampPollTimer.reset();
+        intakeAmps = intake2.getCurrent(CurrentUnit.AMPS);
+        jamHits = intakeAmps >= jamCurrentAmps ? jamHits + 1 : 0;
+        if (jamHits >= JAM_CONFIRM_POLLS) {
+            jamHits = 0;
+            unjamming = true;
+            jamTimer.reset();
+            flashJamLed();
+            applyOutputs(); // reverse immediately, do not wait for the next loop
+        }
+    }
+
+    /** Auto path: Robot.periodic() calls this every loop. */
+    @Override
+    public void periodic() {
+        updateJam();
+    }
+
+    public double getIntakeAmps() {
+        return intakeAmps;
+    }
+
+    /** Battery voltage latched when the current intake session started (0 if unavailable). */
+    public double getBatteryVoltage() {
+        return batteryVoltage;
+    }
+
+    /** Jam-current threshold in use for the current intake session. */
+    public double getJamCurrentAmps() {
+        return jamCurrentAmps;
+    }
+
+    public boolean isUnjamming() {
+        return unjamming;
     }
 
     public void setdroppos(double pos) {
@@ -142,6 +317,7 @@ public class Intake extends SubsystemBase {
     }
 
     public void setblockpos(double pos) {
+        reqBlockPos = pos;
         blocker.setPosition(pos);
 
 

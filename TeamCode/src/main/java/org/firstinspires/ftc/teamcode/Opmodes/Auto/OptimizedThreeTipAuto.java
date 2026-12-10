@@ -15,6 +15,7 @@ import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
 import com.seattlesolvers.solverslib.command.WaitCommand;
 
 import org.firstinspires.ftc.teamcode.Config.Commands.FollowPath;
+import org.firstinspires.ftc.teamcode.Config.Commands.WaitForStop;
 import org.firstinspires.ftc.teamcode.Config.Paths.OptimizedThreeTipPaths;
 import org.firstinspires.ftc.teamcode.Config.Robot;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
@@ -87,75 +88,69 @@ public class OptimizedThreeTipAuto extends OpModeCommand {
 
         scheduler.schedule(new SequentialCommandGroup(
                 markPath("preloadToShoot1"),
-                new FollowPath(r, paths.next()),
+                new FollowPath(r, paths.next(), true).setCompletionThreshold(0.99),
                 new WaitCommand(600),
                 markPath("Shoot 1"),
                 shoot(),
 
                 markPath("shoot1ToGarden"),
                 new ParallelCommandGroup(
-                        r.i.intake(),
+                        r.i.intakeUntilTopBall(),
                         new FollowPath(r, paths.next()
                                 .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.92)
                 ),
                 markPath("gardenToShoot2"),
-                new FollowPath(r, paths.next()),
-                new WaitCommand(600),
+                new FollowPath(r, paths.next(), true).setCompletionThreshold(0.99),
                 markPath("Shoot 2"),
                 // shoot(), // Enable Shoot 2 after tuning.
 
                 markPath("shoot2ToCrossShoot3"),
                 new ParallelDeadlineGroup(
-                        new FollowPath(r, paths.next()),
+                        new FollowPath(r, paths.next(), true).setCompletionThreshold(0.92),
                         new SequentialCommandGroup(new WaitCommand(400), r.i.flowerdown())
                 ),
 
-                new WaitCommand(600),
                 markPath("Shoot 3"),
                 shoot(),
 
                 markPath("shoot3ToFlowerShoot4"),
                 intakeAlongPath(paths.next(), 0.92),
-                new WaitCommand(600),
                 markPath("Shoot 4"),
-                new InstantCommand(() -> shooterControlEnabled = true),
-                r.i.transfer(),
-                new WaitCommand(1800),
-                r.i.flowerup(),
-                new WaitCommand(200),
+                shoot(),
 
                 markPath("shoot4ToAlliance"),
                 new ParallelCommandGroup(
-                        r.i.intake(),
+                        r.i.intakeUntilTopBall(),
                         new FollowPath(r, paths.next()
-                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.92)
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.60)), 0.92)
                 ),
                 new WaitCommand(400),
                 markPath("allianceToBack1Shoot5"),
-                new FollowPath(r, paths.next()),
-                new WaitCommand(600),
+                new FollowPath(r, paths.next(), true).setCompletionThreshold(0.99),
                 markPath("Shoot 5"),
                 // shoot(), // Enable Shoot 5 after tuning.
 
                 markPath("back1Shoot5ToShoot6"),
-                new FollowPath(r, paths.next()),
+                new FollowPath(r, paths.next(), true).setCompletionThreshold(0.99),
                 markPath("Shoot 6"),
                 r.i.flowerdown(),
                 shoot(),
 
                 markPath("shoot6ToFlower2"),
                 new ParallelCommandGroup(
-                        r.i.intake(),
+                        r.i.intakeUntilTopBall(),
                         new FollowPath(r, paths.next()
                                 .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.92)
                 ),
                 new WaitCommand(400),
                 markPath("flower2ToShoot7"),
-                new FollowPath(r, paths.next()),
-                new WaitCommand(600),
+                new ParallelCommandGroup(
+                    new FollowPath(r, paths.next(), true).setCompletionThreshold(0.99),
+                    r.i.flowerup()
+                ),
+
                 markPath("Shoot 7"),
                 shoot(),
-                r.i.flowerup(),
 
                 markPath("shoot7ToPark"),
                 new FollowPath(r, paths.next()),
@@ -169,7 +164,11 @@ public class OptimizedThreeTipAuto extends OpModeCommand {
 
     private Command intakeAlongPath(Path path, double finishConstraint) {
         return new SequentialCommandGroup(
-                new ParallelDeadlineGroup(new FollowPath(r, path, finishConstraint), r.i.intakeUntilTopBall()),
+                // holdEnd=true is explicit here: the Shoot 4 approach calls this, and it must brake
+                // into the endpoint rather than coast past it into the transfer.
+                new ParallelDeadlineGroup(
+                        new FollowPath(r, path, finishConstraint).setHoldEnd(true),
+                        r.i.intakeUntilTopBall()),
                 new InstantCommand(() -> r.i.set(0, 0))
         );
     }
@@ -178,11 +177,25 @@ public class OptimizedThreeTipAuto extends OpModeCommand {
         return new InstantCommand(() -> currentPathName = pathName);
     }
 
+    /**
+     * Settles the drivetrain, then fires.
+     *
+     * <p>{@link WaitForStop} is the load-bearing part: {@link FollowPath} releases at 97.5%-99% of
+     * the path while the drivetrain can still carry velocity, and without the gate the transfer
+     * would start mid-roll. The following 100 ms is the shortest delay that still guarantees a
+     * control cycle at rest before balls move - go longer (200 ms) if video shows the robot
+     * creeping, and do not go below ~100 ms.
+     */
     private Command shoot() {
         return new SequentialCommandGroup(
+                new WaitForStop(r),
+                new WaitCommand(100),
                 new InstantCommand(() -> shooterControlEnabled = true),
                 r.i.transfer(),
-                new WaitCommand(800)
+                // Transfer-on time, i.e. how long balls are pushed into the flywheel. This is not
+                // settle time: it can only be shortened by confirming on video that every ball
+                // still leaves, so treat 1200 ms (and 1800 ms for Shoot 4's bigger load) as floors.
+                new WaitCommand(1200)
         );
     }
 
