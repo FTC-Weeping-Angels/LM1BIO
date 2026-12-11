@@ -30,7 +30,7 @@ public class LimelightReadTest extends LinearOpMode {
     public static double CAM_Y_IN = 0;
     public static double CAM_YAW_DEG = 0;
     /** Alliance whose HIVE this robot scores in; narrows the allowed tag set. Dashboard-tunable. */
-    public static boolean RED_ALLIANCE = false;
+    public static boolean RED_ALLIANCE = true;
 
     // Pinpoint stats window (Dashboard only). Restarts whenever the pose is reset (same keys as the TeleOp).
     private static class Stat {
