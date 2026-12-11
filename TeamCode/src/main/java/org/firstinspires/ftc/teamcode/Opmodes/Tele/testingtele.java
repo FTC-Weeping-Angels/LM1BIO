@@ -23,6 +23,8 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.shootersauce;
 import org.firstinspires.ftc.teamcode.Control.LookUpTable;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
+import org.firstinspires.ftc.teamcode.Util.FieldTags;
+import org.firstinspires.ftc.teamcode.Util.RayCasting;
 import org.firstinspires.ftc.teamcode.Util.RobotConstants;
 
 
@@ -38,9 +40,9 @@ public class testingtele extends LinearOpMode {
     private static final double INTAKE_BURST_DURATION_SECONDS = 1.1;
     private static final double NECTAR_DROPDOWN_DELAY_MS = 300.0;
 
-    private static final double HIVE_SELECTION_Y_IN = 70.75; // matches ShooterTuningTeleOp
     private static final double DASHBOARD_CENTER_IN = 70.75; // Pedro -> Dashboard display offset
     private Localizer localizer;
+    private RayCasting rayCast;
     //    private double appliedPinpointXOffsetIn = Double.NaN;
 //    private double appliedPinpointYOffsetIn = Double.NaN;
     public static GoBildaPinpointDriver.EncoderDirection yDirection, xDirection;
@@ -90,6 +92,7 @@ public class testingtele extends LinearOpMode {
         FtcDashboard dashboard = FtcDashboard.getInstance();
 
         localizer = new Localizer(hardwareMap);
+        rayCast = Robot.createFieldHalves();
 
         Gamepad currentGamepad1 = new Gamepad();
         Gamepad currentGamepad2 = new Gamepad();
@@ -287,7 +290,8 @@ public class testingtele extends LinearOpMode {
 
 
             // Pedro field centerline: hives share X=64; Garden (y=59) below, HP (y=83) above.
-            boolean targetingHpHive = yPos >= HIVE_SELECTION_Y_IN;
+            rayCast.update(xPos, yPos);
+            boolean targetingHpHive = FieldTags.BLUE_GARDEN.equals(rayCast.getFirstZoneId());
             turret.setTargetingHpHive(targetingHpHive);
             turret.setPose(new Pair<>(xPos, yPos), Math.toDegrees(heading));
             if (!turretEnabled) {
@@ -315,6 +319,7 @@ public class testingtele extends LinearOpMode {
             }
             Robot.teleTelemetry(telemetry, xPos, yPos, heading, turretEnabled,
                     turret.getAimOffsetDeg(), shooterVelocityOffset);
+            telemetry.addData("Zone(s)", rayCast.isInside() ? rayCast.getZoneIds().toString() : "none");
             if (debug) Robot.addDebug(telemetry, looptime, distanceINCH, shooter, turret, intake);
             telemetry.update();
             localizer.update();

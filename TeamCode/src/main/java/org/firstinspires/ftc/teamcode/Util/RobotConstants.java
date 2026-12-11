@@ -83,6 +83,10 @@ public class RobotConstants {
     public static double  BEAM_SEQUENCE_TIMEOUT_MS = 130; //old 400  // beam1/2 must have triggered within this window before beam3 trailing edge counts
     public static int     TARGET_BALL_COUNT = 3;           // used for LED gradient scaling
 
+    // Field geometry: PEDRO coordinates (inches, origin bottom-left, +X right, +Y up).
+    public static double FIELD_SIZE_IN = 144.0;
+    public static double FIELD_MIDLINE_Y_IN = 70.75; // redGarden (Garden hive) below, blueGarden (HP hive) above
+
     // Turret field targets: PEDRO coordinates (inches, origin bottom-left, +X right, +Y up).
     // Consumed directly by Turret and compared against Pedro/Pinpoint poses; never convert again.
     public static double HP_HIVE_X = 60;

@@ -15,7 +15,13 @@ import org.firstinspires.ftc.teamcode.Config.Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.shootersauce;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
 import org.firstinspires.ftc.teamcode.Util.Alliance;
+import org.firstinspires.ftc.teamcode.Util.FieldTags;
+import org.firstinspires.ftc.teamcode.Util.RayCasting;
+import org.firstinspires.ftc.teamcode.Util.RobotConstants;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+
+import java.util.Arrays;
+import java.util.List;
 
 public class Robot {
 
@@ -25,6 +31,11 @@ public class Robot {
     public final shootersauce s;
     public final Intake i;
     public final Turret t;
+    /**
+     * Field-half zones, updated every {@link #periodic(boolean)} with the follower pose.
+     * Zone IDs are "redGarden" (y below the midline) and "blueGarden" (y above it).
+     */
+    public final RayCasting rayCast;
     public Alliance a;
     final Timer loop = new Timer();
     public static Pose endPose;
@@ -51,11 +62,63 @@ public class Robot {
         hub = h.getAll(LynxModule.class).get(0);
         hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
 
+        this.rayCast = createFieldHalves();
+
         loop.reset();
     }
 
     public void periodic() {
         periodic(true);
+    }
+
+    /**
+     * Builds the standard two-half field zone set (ray casting): {@link FieldTags#RED_GARDEN}
+     * below {@link RobotConstants#FIELD_MIDLINE_Y_IN}, {@link FieldTags#BLUE_GARDEN} above it.
+     * Autos get one from {@link #rayCast}; TeleOp modes can call this directly since they do not
+     * build a Robot.
+     *
+     * <p>Tie-break, so callers never have to derive it from the geometry: a pose exactly on the
+     * midline reports {@link FieldTags#BLUE_GARDEN} (the even-odd test includes the upper
+     * polygon's vertical edges at that Y), which is the same side the {@code y >= midline} rule
+     * used to put on the HP hive.
+     */
+    public static RayCasting createFieldHalves() {
+        List<RayCasting.Polygon> zones = Arrays.asList(
+                RayCasting.Polygon.builder(FieldTags.RED_GARDEN)
+                        .addPoint(0, 0)
+                        .addPoint(0, RobotConstants.FIELD_MIDLINE_Y_IN)
+                        .addPoint(RobotConstants.FIELD_SIZE_IN, RobotConstants.FIELD_MIDLINE_Y_IN)
+                        .addPoint(RobotConstants.FIELD_SIZE_IN, 0)
+                        .build(),
+                RayCasting.Polygon.builder(FieldTags.BLUE_GARDEN)
+                        .addPoint(0, RobotConstants.FIELD_SIZE_IN)
+                        .addPoint(0, RobotConstants.FIELD_MIDLINE_Y_IN)
+                        .addPoint(RobotConstants.FIELD_SIZE_IN, RobotConstants.FIELD_MIDLINE_Y_IN)
+                        .addPoint(RobotConstants.FIELD_SIZE_IN, RobotConstants.FIELD_SIZE_IN)
+                        .build()
+        );
+        return new RayCasting(zones, RobotConstants.FIELD_SIZE_IN);
+    }
+
+    /**
+     * True when the current pose is in the high-Y half ({@link FieldTags#BLUE_GARDEN}), where the
+     * HP hive sits. See {@link #createFieldHalves()} for the midline tie-break.
+     *
+     * <p>{@link #rayCast} is refreshed in {@link #periodic(boolean)}, which autos run from init_loop
+     * on, so this is current by the time {@code start()} runs. It is one loop behind any pose jump
+     * made after that until the next periodic.
+     */
+    public boolean isHpHalf() {
+        return FieldTags.BLUE_GARDEN.equals(rayCast.getFirstZoneId());
+    }
+
+    /**
+     * AprilTags the Limelight is allowed to count from the current pose and alliance: the four-tag
+     * cluster under the CELL the camera can see (see {@link FieldTags#forZone}). Feed it straight
+     * into {@code localizer.getTagCount(r.allowedTagIds())}.
+     */
+    public int[] allowedTagIds() {
+        return FieldTags.forZone(rayCast.getFirstZoneId(), a);
     }
 
     /** Runs the robot updates, optionally leaving shooter motor control to the caller. */
@@ -66,6 +129,7 @@ public class Robot {
             hub.clearBulkCache();
         }
         f.update();
+        rayCast.update(f.pose().x(), f.pose().y());
         i.periodic();
         i.updateBallDetectionLed();
         t.setPose(new Pair<>(f.pose().x(), f.pose().y()), Math.toDegrees(f.pose().heading()));
@@ -142,6 +206,8 @@ public class Robot {
         tel.addData("x", f.pose().x());
         tel.addData("y", f.pose().y());
         tel.addData("heading", Math.toDegrees(f.pose().heading()));
+        tel.addData("zone(s)", rayCast.isInside() ? rayCast.getZoneIds().toString() : "none");
+        tel.addData("tags allowed", Arrays.toString(allowedTagIds()));
         tel.addData("path finished", "%.1f%%", f.parametricCompletion() * 100.0);
         // Measured drivetrain speed: let the WaitForStop gate in the autos be verified on video.
         tel.addData("speed (in/s, rad/s)", "%.2f, %.3f",

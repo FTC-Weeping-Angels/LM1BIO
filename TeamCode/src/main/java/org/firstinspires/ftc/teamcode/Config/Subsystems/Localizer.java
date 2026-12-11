@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.Config.Subsystems;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.math.Pose;
@@ -15,6 +16,9 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.teamcode.Util.CustomMaths;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Field frame: PedroPathing (origin bottom-left, +X right, +Y up, heading 0 = +X, CCW positive,
@@ -43,6 +47,9 @@ public class Localizer {
     private int currentPipeline = 9;
     // TODO: add this if I can pause and continue instead of start and stop
     private boolean limelightActive = false;
+    // Most recent frame read by pollResult(), and the AprilTag count in it (pipeline-agnostic).
+    private LLResult lastResult;
+    private int lastTagCount = 0;
 
     private double camX, camY, camYaw; //camera pose relative to robot center (inches, degrees)
 
@@ -92,16 +99,38 @@ public class Localizer {
         return AngleUnit.normalizeDegrees(Math.toDegrees(ftc.getHeading()));
     }
 
-    /** Sends Pedro heading to the Limelight (FTC frame), returns the latest valid result or null. */
-    private LLResult validResult() {
+    /** Starts the Limelight if it is not already running (it is paused in the constructor). */
+    private void ensureActive() {
+        if (!limelightActive) {
+            limelight.start();
+            limelightActive = true;
+        }
+    }
+
+    /**
+     * Polls the Limelight, caches the frame and its AprilTag count, and returns it unless the
+     * frame is unusable (invalid, wrong pipeline, stale). No pose-solver filtering happens here.
+     */
+    private LLResult pollResult() {
+        ensureActive();
         limelight.updateRobotOrientation(limelightFieldHeadingDeg() + camYaw);
 
-        LLResult result = limelight.getLatestResult();
-        if (result == null || !result.isValid() || result.getPipelineIndex() != currentPipeline
-                || result.getBotposeTagCount() == 0 || result.getStaleness() > 100) {
+        lastResult = limelight.getLatestResult();
+        // Cached before the filters below, so the count survives a rejected pose.
+        lastTagCount = (lastResult == null || lastResult.getFiducialResults() == null)
+                ? 0 : lastResult.getFiducialResults().size();
+
+        if (lastResult == null || !lastResult.isValid() || lastResult.getPipelineIndex() != currentPipeline
+                || lastResult.getStaleness() > 100) {
             return null;
         }
-        return result;
+        return lastResult;
+    }
+
+    /** Frame that also carries a MegaTag1 botpose solve (read-test pose only). */
+    private LLResult validResult() {
+        LLResult result = pollResult();
+        return (result == null || result.getBotposeTagCount() == 0) ? null : result;
     }
 
     /** MT2 position -> Pedro Pose (inches), with the given heading (radians, Pedro) attached. */
@@ -121,16 +150,37 @@ public class Localizer {
         return new Pose(p.getX(), p.getY(), AngleUnit.normalizeRadians(p.getHeading()));
     }
 
-    /** MT2 only. Applies the Limelight position (Pedro) to Pinpoint; keeps Pinpoint's own heading. */
-    public boolean relocalize() {
-        LLResult result = validResult();
-        if (result == null) return false;
-        Pose3D mt2 = result.getBotpose_MT2();
-        if (mt2 == null) return false;
+    /**
+     * True when the frame contains a real MegaTag2 solve. The SDK returns a zero pose (never null)
+     * when botpose_orb is absent, so null checks alone are not enough. A genuine pose at the field
+     * origin still reports non-zero MT2 standard deviations.
+     */
+    private static boolean hasMt2(LLResult result) {
+        Position pos = result.getBotpose_MT2().getPosition();
+        if (pos.x != 0 || pos.y != 0 || pos.z != 0) return true;
+        for (double sd : result.getStddevMt2()) {
+            if (sd != 0) return true;
+        }
+        return false;
+    }
 
-        Pose p = mt2ToPedro(mt2, getHeading());
+    /**
+     * MT2 only: applies the Limelight MegaTag2 position (converted to Pedro) to Pinpoint and keeps
+     * Pinpoint's own heading. MT2's yaw is the heading fed to the Limelight, so using it would be
+     * circular. Returns false when the frame has no usable MT2 solve.
+     */
+    public boolean relocalize() {
+        LLResult result = pollResult();
+        if (result == null || !hasMt2(result)) return false;
+
+        Pose p = mt2ToPedro(result.getBotpose_MT2(), getHeading());
         setPose(p.x(), p.y(), getHeading());
         return true;
+    }
+
+    /** True when the most recent frame carried a usable MegaTag2 solve. */
+    public boolean hasMt2Result() {
+        return lastResult != null && hasMt2(lastResult);
     }
 
     /**
@@ -138,10 +188,7 @@ public class Localizer {
      * (independent of Pinpoint). Not used by relocalize().
      */
     public Pose getLimelightPose() {
-        if (!limelightActive) {
-            limelight.start();
-            limelightActive = true;
-        }
+        ensureActive();
         LLResult result = validResult();
         if (result == null) return null;
         Pose3D mt2 = result.getBotpose_MT2();
@@ -166,6 +213,103 @@ public class Localizer {
     }
 
     public int getPipeline() {return limelight.getStatus().getPipelineIndex();}
+
+    /**
+     * True when {@code id} passes the allowed-ID filter. A null or empty filter allows every tag.
+     */
+    private static boolean isAllowed(int id, int[] allowedIds) {
+        if (allowedIds == null || allowedIds.length == 0) {
+            return true;
+        }
+        for (int allowed : allowedIds) {
+            if (allowed == id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * AprilTags in the most recent Limelight frame, with no pipeline-index or pose-validity filter.
+     * The frame is the one read by {@link #pollResult()}, so call {@link #relocalize()} or
+     * {@link #getLimelightPose()} first; a non-AprilTag pipeline reports no fiducials and yields 0.
+     * Returns 0 when nothing is visible or no frame has been read yet.
+     *
+     * @param allowedIds IDs to count, in any order; empty means every tag. Pass
+     *                   {@code FieldTags.forZone(zone, alliance)} to count only the cluster the
+     *                   robot can actually see. A fresh array per call is fine: the loop is over
+     *                   the handful of fiducials in one frame.
+     */
+    public int getTagCount(int... allowedIds) {
+        if (lastResult == null) {
+            return 0;
+        }
+        List<LLResultTypes.FiducialResult> fiducials = lastResult.getFiducialResults();
+        if (fiducials == null) {
+            return 0;
+        }
+        if (allowedIds == null || allowedIds.length == 0) {
+            return lastTagCount;
+        }
+        int count = 0;
+        for (LLResultTypes.FiducialResult r : fiducials) {
+            if (isAllowed(r.getFiducialId(), allowedIds)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * True when the most recent frame had at least {@code minTags} AprilTags.
+     *
+     * @param minTags   number of tags required
+     * @param allowedIds IDs to count; empty means every tag
+     */
+    public boolean seesTags(int minTags, int... allowedIds) {
+        return getTagCount(allowedIds) >= minTags;
+    }
+
+    /** AprilTags the Limelight actually used in the last botpose solve (0 if no solve ran). */
+    public int getBotposeTagCount() {
+        return lastResult == null ? 0 : lastResult.getBotposeTagCount();
+    }
+
+    /** Limelight's validity flag for the most recent frame (its "v" field). */
+    public boolean isResultValid() {
+        return lastResult != null && lastResult.isValid();
+    }
+
+    /**
+     * Time since the Control Hub parsed the most recent result, ms. This is not the camera capture
+     * age: the poller re-parses every ~10 ms, so a frozen pipeline can still look fresh.
+     * Returns -1 before the first frame.
+     */
+    public long getResultAgeMs() {
+        return lastResult == null ? -1 : lastResult.getStaleness();
+    }
+
+    /** Pipeline index reported by the most recent frame, or -1 before the first frame. */
+    public int getLastPipelineIndex() {
+        return lastResult == null ? -1 : lastResult.getPipelineIndex();
+    }
+
+    /**
+     * IDs of the AprilTags in the most recent frame, in Limelight order.
+     *
+     * @param allowedIds IDs to report; empty means every tag
+     * @return the matching IDs, empty if none
+     */
+    public List<Integer> getTagIds(int... allowedIds) {
+        List<Integer> ids = new ArrayList<>();
+        if (lastResult == null || lastResult.getFiducialResults() == null) return ids;
+        for (LLResultTypes.FiducialResult r : lastResult.getFiducialResults()) {
+            if (isAllowed(r.getFiducialId(), allowedIds)) {
+                ids.add(r.getFiducialId());
+            }
+        }
+        return ids;
+    }
 
     public double getX() {
         return pinpoint.getPosX(DistanceUnit.INCH);

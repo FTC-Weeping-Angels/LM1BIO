@@ -12,9 +12,15 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.teamcode.Config.Robot;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
+import org.firstinspires.ftc.teamcode.Util.Alliance;
+import org.firstinspires.ftc.teamcode.Util.FieldTags;
+import org.firstinspires.ftc.teamcode.Util.RayCasting;
+
+import java.util.Arrays;
 
 @Config
 @TeleOp(name = "Limelight Read Test", group = "Testing")
@@ -23,6 +29,8 @@ public class LimelightReadTest extends LinearOpMode {
     public static double CAM_X_IN = 0;
     public static double CAM_Y_IN = 0;
     public static double CAM_YAW_DEG = 0;
+    /** Alliance whose HIVE this robot scores in; narrows the allowed tag set. Dashboard-tunable. */
+    public static boolean RED_ALLIANCE = false;
 
     // Pinpoint stats window (Dashboard only). Restarts whenever the pose is reset with Square/Circle.
     private static class Stat {
@@ -46,6 +54,7 @@ public class LimelightReadTest extends LinearOpMode {
     private boolean previousGamepad2RightBumper = false;
     private boolean turretEnabled = false;
     private boolean previousGamepad1Triangle = false;
+    private RayCasting zones;
 
     @Override
     public void runOpMode() {
@@ -56,6 +65,7 @@ public class LimelightReadTest extends LinearOpMode {
         turret.setTargetDegrees(0);
 
         Localizer localizer = new Localizer(hardwareMap);
+        zones = Robot.createFieldHalves();
         FtcDashboard dashboard = FtcDashboard.getInstance();
 
         boolean previousSquare = false;
@@ -129,11 +139,23 @@ public class LimelightReadTest extends LinearOpMode {
             yStat.add(pp.y());
             hStat.add(unwrappedHeadingDeg);
 
+            // Read the Limelight first so the tag count below belongs to the same frame as the pose.
+            Pose ll = localizer.getLimelightPose();
+
+            // Position + alliance decide which tag cluster the camera is allowed to count.
+            zones.update(pp.x(), pp.y());
+            Alliance alliance = RED_ALLIANCE ? Alliance.RED : Alliance.BLUE;
+            int[] allowedTags = FieldTags.forZone(zones.getFirstZoneId(), alliance);
+
             // FTC Dashboard only: Pinpoint x, y, heading + stats
             TelemetryPacket packet = new TelemetryPacket();
             packet.put("Pinpoint x (in)", pp.x());
             packet.put("Pinpoint y (in)", pp.y());
             packet.put("Pinpoint heading (deg)", Math.toDegrees(pp.heading()));
+            packet.put("Tags seen", localizer.getTagCount());
+            packet.put("Tags used (botpose)", localizer.getBotposeTagCount());
+            packet.put("Tags in allowed set", localizer.getTagCount(allowedTags));
+            packet.put("Result age (ms)", (double) localizer.getResultAgeMs());
             packet.put("Stats period (s)", statsTimer.seconds());
             packet.put("Stats samples", xStat.n);
             putStats(packet, "x (in)", xStat);
@@ -141,7 +163,20 @@ public class LimelightReadTest extends LinearOpMode {
             putStats(packet, "heading (deg)", hStat);
             dashboard.sendTelemetryPacket(packet);
 
-            Pose ll = localizer.getLimelightPose();
+            // Limelight diagnostics: "seen" is the fiducial list, "used" is what the pose solver took.
+            telemetry.addData("Tags seen", localizer.getTagCount());
+            telemetry.addData("Tags used (botpose)", localizer.getBotposeTagCount());
+            telemetry.addData("Tag IDs", localizer.getTagIds());
+            telemetry.addData("Zone", zones.isInside() ? zones.getZoneIds().toString() : "none");
+            telemetry.addData("Alliance", alliance);
+            telemetry.addData("Allowed tags", Arrays.toString(allowedTags));
+            telemetry.addData("Tags in allowed set", localizer.getTagCount(allowedTags));
+            telemetry.addData("Tag IDs in allowed set", localizer.getTagIds(allowedTags));
+            telemetry.addData("LL valid", localizer.isResultValid());
+            telemetry.addData("LL MT2 available", localizer.hasMt2Result());
+            telemetry.addData("LL pipeline (last)", localizer.getLastPipelineIndex());
+            telemetry.addData("LL result age (ms)", localizer.getResultAgeMs());
+
             if (ll != null) {
                 double llHeadingDeg = Math.toDegrees(ll.heading());
                 telemetry.addData("Limelight x (in)", "%.2f", ll.x());
@@ -152,7 +187,7 @@ public class LimelightReadTest extends LinearOpMode {
                 telemetry.addData("dHeading (LL - Pinpoint, deg)", "%.2f",
                         AngleUnit.normalizeDegrees(llHeadingDeg - Math.toDegrees(pp.heading())));
             } else {
-                telemetry.addData("Limelight", "no valid tags");
+                telemetry.addData("Limelight", "no valid pose");
             }
 
             telemetry.update();

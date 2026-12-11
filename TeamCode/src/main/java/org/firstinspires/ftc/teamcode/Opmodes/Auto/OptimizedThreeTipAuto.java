@@ -36,7 +36,6 @@ public class OptimizedThreeTipAuto extends OpModeCommand {
      * false to restore the old "park, then idle the shooter" behavior.
      */
     public static boolean keepRunningAfterPaths = true;
-    private static final double HIVE_SELECTION_Y_IN = 70.75;
     private static final double STARTING_SHOOTER_HOOD_POSITION = 0.9;
 
     private Robot r;
@@ -69,7 +68,7 @@ public class OptimizedThreeTipAuto extends OpModeCommand {
         scheduler.schedule(
                 new RunCommand(() -> r.periodic(shooterControlEnabled)),
                 new RunCommand(() -> {
-                    r.t.setTargetingHpHive(r.f.pose().y() >= HIVE_SELECTION_Y_IN);
+                    r.t.setTargetingHpHive(r.isHpHalf());
                     shooterDistance = r.t.distanceToGoal(r.f.pose().x(), r.f.pose().y());
                     shooterTargetVelocity = shooterTable.getRPM(shooterDistance);
                     r.s.getTargetRPM(shooterTargetVelocity);
@@ -86,7 +85,7 @@ public class OptimizedThreeTipAuto extends OpModeCommand {
 
     @Override
     public void start() {
-        r.t.setTargetingHpHive(r.f.pose().y() >= HIVE_SELECTION_Y_IN);
+        r.t.setTargetingHpHive(r.isHpHalf());
         shooterDistance = r.t.distanceToGoal(r.f.pose().x(), r.f.pose().y());
         shooterTargetVelocity = shooterTable.getRPM(shooterDistance);
         r.s.getTargetRPM(shooterTargetVelocity);
