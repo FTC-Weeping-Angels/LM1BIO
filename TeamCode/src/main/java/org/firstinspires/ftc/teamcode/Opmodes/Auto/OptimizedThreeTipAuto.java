@@ -29,6 +29,13 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 @Config
 public class OptimizedThreeTipAuto extends OpModeCommand {
     public static boolean debug = false;
+    /**
+     * When true the auto stays live after the last path instead of shutting down: the drivetrain
+     * holds the park pose, the flywheel keeps spinning at the LUT RPM for the parked distance, and
+     * the turret keeps tracking the hive until the Driver Station ends the match at 30 s. Set to
+     * false to restore the old "park, then idle the shooter" behavior.
+     */
+    public static boolean keepRunningAfterPaths = true;
     private static final double HIVE_SELECTION_Y_IN = 70.75;
     private static final double STARTING_SHOOTER_HOOD_POSITION = 0.9;
 
@@ -88,7 +95,7 @@ public class OptimizedThreeTipAuto extends OpModeCommand {
 
         scheduler.schedule(new SequentialCommandGroup(
                 markPath("preloadToShoot1"),
-                new FollowPath(r, paths.next(), true).setCompletionThreshold(0.99),
+                new FollowPath(r, paths.next()),
                 new WaitCommand(600),
                 markPath("Shoot 1"),
                 shoot(),
@@ -97,17 +104,17 @@ public class OptimizedThreeTipAuto extends OpModeCommand {
                 new ParallelCommandGroup(
                         r.i.intakeUntilTopBall(),
                         new FollowPath(r, paths.next()
-                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.92)
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.7)), 0.92)
                 ),
                 markPath("gardenToShoot2"),
-                new FollowPath(r, paths.next(), true).setCompletionThreshold(0.99),
+                new FollowPath(r, paths.next()),
                 markPath("Shoot 2"),
                 // shoot(), // Enable Shoot 2 after tuning.
 
                 markPath("shoot2ToCrossShoot3"),
                 new ParallelDeadlineGroup(
-                        new FollowPath(r, paths.next(), true).setCompletionThreshold(0.92),
-                        new SequentialCommandGroup(new WaitCommand(400), r.i.flowerdown())
+                        new FollowPath(r, paths.next()).setCompletionThreshold(0.92),
+                        new SequentialCommandGroup(new WaitCommand(200), r.i.flowerdown())
                 ),
 
                 markPath("Shoot 3"),
@@ -115,38 +122,46 @@ public class OptimizedThreeTipAuto extends OpModeCommand {
 
                 markPath("shoot3ToFlowerShoot4"),
                 intakeAlongPath(paths.next(), 0.92),
+                new WaitCommand(200),
                 markPath("Shoot 4"),
                 shoot(),
 
                 markPath("shoot4ToAlliance"),
-                new ParallelCommandGroup(
-                        r.i.intakeUntilTopBall(),
+                new ParallelDeadlineGroup(
                         new FollowPath(r, paths.next()
-                                .with(Constants.foresightConfig.maxPathSpeed.at(0.60)), 0.92)
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.60)), 0.92),
+                        new SequentialCommandGroup(
+                                new WaitCommand(100),
+                                r.i.flowerup()
+                        )
                 ),
-                new WaitCommand(400),
+                r.i.intakeUntilTopBall(),
+                new WaitCommand(200),
                 markPath("allianceToBack1Shoot5"),
-                new FollowPath(r, paths.next(), true).setCompletionThreshold(0.99),
+                new FollowPath(r, paths.next()),
                 markPath("Shoot 5"),
                 // shoot(), // Enable Shoot 5 after tuning.
 
                 markPath("back1Shoot5ToShoot6"),
-                new FollowPath(r, paths.next(), true).setCompletionThreshold(0.99),
+                new FollowPath(r, paths.next()),
                 markPath("Shoot 6"),
-                r.i.flowerdown(),
+                new InstantCommand(() -> r.i.flowerdown()),
                 shoot(),
 
                 markPath("shoot6ToFlower2"),
                 new ParallelCommandGroup(
                         r.i.intakeUntilTopBall(),
                         new FollowPath(r, paths.next()
-                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.92)
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.8)), 0.92)
                 ),
                 new WaitCommand(400),
                 markPath("flower2ToShoot7"),
-                new ParallelCommandGroup(
-                    new FollowPath(r, paths.next(), true).setCompletionThreshold(0.99),
-                    r.i.flowerup()
+                new ParallelDeadlineGroup(
+                        new FollowPath(r, paths.next()),
+                        new SequentialCommandGroup(
+                                new WaitCommand(100),
+                                r.i.flowerup()
+                        )
                 ),
 
                 markPath("Shoot 7"),
@@ -155,9 +170,19 @@ public class OptimizedThreeTipAuto extends OpModeCommand {
                 markPath("shoot7ToPark"),
                 new FollowPath(r, paths.next()),
                 r.i.idle(),
+                // Do not shut the robot down here: the Driver Station already ends the OpMode at
+                // 30 s, so until then the drivetrain keeps holding the park pose, the flywheel
+                // stays at the LUT RPM for the parked distance, and the turret keeps tracking.
+                // Only stop() (or keepRunningAfterPaths = false) kills the shooter.
                 new InstantCommand(() -> {
-                    shooterControlEnabled = false;
-                    r.s.stopShooter();
+                    // The path list is done, so freeze the auto clock: the hold tail below is not
+                    // route time and should not count against the 30 s budget in telemetry.
+                    r.pauseAutoTimer();
+                    currentPathName = "Parked (holding until stop)";
+                    if (!keepRunningAfterPaths) {
+                        shooterControlEnabled = false;
+                        r.s.stopShooter();
+                    }
                 })
         ));
     }
@@ -167,7 +192,7 @@ public class OptimizedThreeTipAuto extends OpModeCommand {
                 // holdEnd=true is explicit here: the Shoot 4 approach calls this, and it must brake
                 // into the endpoint rather than coast past it into the transfer.
                 new ParallelDeadlineGroup(
-                        new FollowPath(r, path, finishConstraint).setHoldEnd(true),
+                        new FollowPath(r, path, finishConstraint),
                         r.i.intakeUntilTopBall()),
                 new InstantCommand(() -> r.i.set(0, 0))
         );
@@ -189,13 +214,17 @@ public class OptimizedThreeTipAuto extends OpModeCommand {
     private Command shoot() {
         return new SequentialCommandGroup(
                 new WaitForStop(r),
-                new WaitCommand(100),
                 new InstantCommand(() -> shooterControlEnabled = true),
                 r.i.transfer(),
                 // Transfer-on time, i.e. how long balls are pushed into the flywheel. This is not
                 // settle time: it can only be shortened by confirming on video that every ball
                 // still leaves, so treat 1200 ms (and 1800 ms for Shoot 4's bigger load) as floors.
-                new WaitCommand(1200)
+                new WaitCommand(1200),
+                // Close the blocker and stop the transfer as soon as the burst is over. Without
+                // this the intake stays in shoot state (blocker UP, transfer ~0.95, rollers on)
+                // through the next path, so balls picked up on the way are fed into the flywheel
+                // and the shot bleeds into the following segment.
+                new InstantCommand(() -> r.i.set(1, 0))
         );
     }
 

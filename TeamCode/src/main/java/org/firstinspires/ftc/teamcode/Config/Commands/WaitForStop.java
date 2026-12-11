@@ -27,7 +27,7 @@ public class WaitForStop extends CommandBase {
     /** Rotation rate at or below which the robot counts as stopped, in radians/second. */
     public static double MAX_ANGULAR_RAD_PER_SEC = 0.10;
     /** Fallback bound so a bad velocity reading cannot stall the auto, in milliseconds. */
-    public static long TIMEOUT_MS = 1000;
+    public static long TIMEOUT_MS = 100;
 
     private final Follower follower;
     private final ElapsedTime timer = new ElapsedTime();

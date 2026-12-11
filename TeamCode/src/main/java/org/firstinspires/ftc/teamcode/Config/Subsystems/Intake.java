@@ -29,12 +29,12 @@ public class Intake extends SubsystemBase {
 
     // ---- jam detection (tune on FTC Dashboard) ----
     /** Roller current that counts as a jam on a partially drained battery. */
-    public static double JAM_CURRENT_AMPS = 8.5;
+    public static double JAM_CURRENT_AMPS = 8.7;
     /**
      * Roller current that counts as a jam on a fresh battery. Higher pack voltage pushes more
      * current through the same stalled motor, so the threshold has to rise with the battery.
      */
-    public static double JAM_CURRENT_AMPS_HIGH_VOLTS = 8.75;
+    public static double JAM_CURRENT_AMPS_HIGH_VOLTS = 8.96;
     /**
      * Battery voltage at which the higher threshold is used. The voltage is latched when a fresh
      * intake starts, so load sag mid-intake cannot flip the threshold back and forth.
@@ -43,7 +43,7 @@ public class Intake extends SubsystemBase {
     /** Ignore current for this long after intake starts, so inrush is not a jam. */
     public static double JAM_ARM_DELAY_MS = 250;
     /** Length of the reverse pulse used to unseat a jammed ball. */
-    public static double JAM_OUTAKE_MS = 60;
+    public static double JAM_OUTAKE_MS = 80;
     /** Ignore current for this long after a recovery pulse, so one jam is not retriggered. */
     public static double JAM_COOLDOWN_MS = 400;
     /** How often the roller current is sampled. Keeps getCurrent() off the hot path. */
@@ -61,6 +61,17 @@ public class Intake extends SubsystemBase {
     public static double JAM_LED_PURPLE_POS = 0.7275;
     /** How long the LEDs stay purple each time a jam is detected. */
     public static double JAM_LED_FLASH_MS = 150;
+
+    // ---- transfer() power (tune on FTC Dashboard) ----
+    /**
+     * Pack voltage above which {@link #transfer()} backs the transfer motor power off. A fresh pack
+     * spins the roller harder at the same power, so it gets slightly less than a drained one.
+     */
+    public static double TRANSFER_VOLTS_THRESHOLD = 12.9;
+    /** Transfer motor power used by {@link #transfer()} at or above {@link #TRANSFER_VOLTS_THRESHOLD}. */
+    public static double TRANSFER_POWER_HIGH_VOLTS = 0.95;
+    /** Transfer motor power used by {@link #transfer()} below {@link #TRANSFER_VOLTS_THRESHOLD}. */
+    public static double TRANSFER_POWER_LOW_VOLTS = 1.0;
 
     private DcMotor intake1;
     private DcMotorEx intake2;
@@ -130,6 +141,21 @@ public class Intake extends SubsystemBase {
             return JAM_CURRENT_AMPS;
         }
         return volts >= JAM_VOLTS_THRESHOLD ? JAM_CURRENT_AMPS_HIGH_VOLTS : JAM_CURRENT_AMPS;
+    }
+
+    /**
+     * Transfer motor power for {@link #transfer()}, picked from the battery voltage: slightly backed
+     * off on a fresh pack, full power on a drained one. Uses the voltage latched when the current
+     * intake session started so load sag cannot flip the power mid-transfer, and reads the pack
+     * directly when no session is active. Falls back to full power when no voltage sensor is
+     * available.
+     */
+    private double transferMotorPower() {
+        double volts = intaking ? batteryVoltage : readBatteryVoltage();
+        if (volts <= 0) {
+            return TRANSFER_POWER_LOW_VOLTS;
+        }
+        return volts >= TRANSFER_VOLTS_THRESHOLD ? TRANSFER_POWER_HIGH_VOLTS : TRANSFER_POWER_LOW_VOLTS;
     }
     
 
@@ -347,7 +373,7 @@ public class Intake extends SubsystemBase {
     public Servo getnectar() {
         return nectar;
     }
-    public Command transfer(){ return new InstantCommand(() -> set(1,.9,UP), this);
+    public Command transfer(){ return new InstantCommand(() -> set(1, transferMotorPower(), UP), this);
     }
 
     /**

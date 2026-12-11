@@ -11,8 +11,7 @@ public class FollowPath extends CommandBase {
     private final Path path;
     private boolean holdEnd = true;
     private double maxPower = 1;
-    private double completionThreshold = 0.975;
-    private double tConstraint = .95;
+    private double completionThreshold = 0.97;
 
     public FollowPath(Robot r, Path pathChain) {
         this.follower = r.f;
@@ -23,7 +22,6 @@ public class FollowPath extends CommandBase {
         this.follower = r.f;
         this.path = pathChain;
         setCompletionThreshold(tConstraint);
-
     }
 
 //    public FollowPath(Robot r, PathChain pathChain, double maxPower) {
@@ -70,7 +68,8 @@ public class FollowPath extends CommandBase {
     }
 
     /**
-     * Sets the T-value at which the follower will consider the path complete
+     * Sets the T-value at which the follower will consider the path complete.
+     *
      * @param t Between 0 and 1
      * @return This command for compatibility in command groups
      */
@@ -92,15 +91,8 @@ public class FollowPath extends CommandBase {
 
 
     @Override
-//    public boolean isFinished() {
-//        return follower.atParametricEnd();
-//    }
-
     public boolean isFinished() {
-
-        return follower.parametricCompletion() >= tConstraint;
-
-
+        return follower.parametricCompletion() >= completionThreshold;
     }
 
     @Override
@@ -113,7 +105,7 @@ public class FollowPath extends CommandBase {
             // are instead of letting Pedro coast on to the endpoint unattended.
             follower.hold(follower.pose());
         } else if (!follower.atParametricEnd()) {
-            // isFinished() releases at a threshold below 1 (0.975 by default), so the final
+            // isFinished() releases at a threshold below 1 (0.97 by default), so the final
             // fraction of the path was never driven. Close it under HOLD so the robot actually
             // reaches - and stays at - the endpoint instead of rolling into the next command.
             follower.hold(path.endPose(), true);

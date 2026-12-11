@@ -34,6 +34,9 @@ public class Robot {
     private final ElapsedTime loopTimer = new ElapsedTime();
     private final ElapsedTime autoTimer = new ElapsedTime();
     private boolean autoTimerStarted = false;
+    private boolean autoTimerPaused = false;
+    private double autoTimerPausedSeconds = 0;
+    private double autoTimerOffsetSeconds = 0;
 
 
 
@@ -86,11 +89,44 @@ public class Robot {
     public void resetAutoTimer() {
         autoTimer.reset();
         autoTimerStarted = true;
+        autoTimerPaused = false;
+        autoTimerPausedSeconds = 0;
+        autoTimerOffsetSeconds = 0;
+    }
+
+    /**
+     * Freezes the auto timer at its current reading, e.g. once the last path finishes and the robot
+     * is only holding. {@link #autoTimeSeconds()} and the telemetry keep reporting the frozen
+     * value until {@link #resumeAutoTimer()} or {@link #resetAutoTimer()} is called.
+     */
+    public void pauseAutoTimer() {
+        if (!autoTimerStarted || autoTimerPaused) {
+            return;
+        }
+        autoTimerPausedSeconds = autoTimerOffsetSeconds + autoTimer.seconds();
+        autoTimerPaused = true;
+    }
+
+    /** Keeps counting from where {@link #pauseAutoTimer()} froze the auto timer. */
+    public void resumeAutoTimer() {
+        if (!autoTimerPaused) {
+            return;
+        }
+        autoTimerOffsetSeconds = autoTimerPausedSeconds;
+        autoTimer.reset();
+        autoTimerPaused = false;
+    }
+
+    public boolean isAutoTimerPaused() {
+        return autoTimerPaused;
     }
 
     /** Seconds since this auto run's timer was anchored (see {@link #resetAutoTimer()}). */
     public double autoTimeSeconds() {
-        return autoTimerStarted ? autoTimer.seconds() : 0.0;
+        if (!autoTimerStarted) {
+            return 0.0;
+        }
+        return autoTimerPaused ? autoTimerPausedSeconds : autoTimerOffsetSeconds + autoTimer.seconds();
     }
 
     /** Standard auto telemetry. */
@@ -98,9 +134,10 @@ public class Robot {
         if (!autoTimerStarted) {
             resetAutoTimer();
         }
-        double autoSeconds = autoTimer.seconds();
-        tel.addData("auto time", "%.1f s (%.1f left of 30)",
-                autoSeconds, Math.max(0.0, 30.0 - autoSeconds));
+        double autoSeconds = autoTimeSeconds();
+        tel.addData("auto time", "%.1f s (%.1f left of 30)%s",
+                autoSeconds, Math.max(0.0, 30.0 - autoSeconds),
+                autoTimerPaused ? " [paused]" : "");
         tel.addData("path", pathName);
         tel.addData("x", f.pose().x());
         tel.addData("y", f.pose().y());
