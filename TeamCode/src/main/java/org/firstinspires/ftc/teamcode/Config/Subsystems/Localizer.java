@@ -35,6 +35,12 @@ public class Localizer {
     // Start pose in Pedro coordinates (inches, degrees).
     public static final double START_X_IN = 15, START_Y_IN = 92.1, START_HEADING_DEG = -90;
 
+    /**
+     * TIP DETECTION: tags from the allowed set that mean the HIVE is tipped: more than one CELL
+     * face is visible, i.e. the cluster no longer reads as a single face. Dashboard-tunable.
+     */
+    public static int TIPPED_MIN_TAGS = 2;
+
     private final CustomMaths maths = new CustomMaths();
     private boolean startPoseSet = false;
     private boolean pinpointReset = false;
@@ -268,6 +274,36 @@ public class Localizer {
      */
     public boolean seesTags(int minTags, int... allowedIds) {
         return getTagCount(allowedIds) >= minTags;
+    }
+
+    /**
+     * TIP DETECTION: true when the HIVE is tipped: at least {@link #TIPPED_MIN_TAGS} tags from the
+     * allowed set are visible, i.e. the camera sees more than one CELL face.
+     *
+     * <p>Reads a fresh Limelight frame on every call, unlike {@link #getTagCount(int...)}, which
+     * reports whichever frame {@link #relocalize()} / {@link #getLimelightPose()} last polled.
+     * Callers that only need the tip state never have to poll the camera themselves, and nothing
+     * is polled unless this is called.
+     *
+     * <p>Returns false when there is no usable frame (invalid, wrong pipeline, stale), so a dropped
+     * or frozen camera cannot latch this true.
+     *
+     * @param allowedIds the tag set that belongs to this HIVE, e.g.
+     *                   {@code FieldTags.forZone(zone, alliance)}; empty means any tag counts
+     * @return true if the HIVE reads as tipped in a frame captured by this call
+     */
+    public boolean isTipped(int... allowedIds) {
+        LLResult result = pollResult();
+        if (result == null || result.getFiducialResults() == null) {
+            return false;
+        }
+        int count = 0;
+        for (LLResultTypes.FiducialResult r : result.getFiducialResults()) {
+            if (isAllowed(r.getFiducialId(), allowedIds) && ++count >= TIPPED_MIN_TAGS) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** AprilTags the Limelight actually used in the last botpose solve (0 if no solve ran). */

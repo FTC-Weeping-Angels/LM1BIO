@@ -30,7 +30,7 @@ public class LimelightReadTest extends LinearOpMode {
     public static double CAM_Y_IN = 0;
     public static double CAM_YAW_DEG = 0;
     /** Alliance whose HIVE this robot scores in; narrows the allowed tag set. Dashboard-tunable. */
-    public static boolean RED_ALLIANCE = false;
+    public static boolean RED_ALLIANCE = true;
 
     // Pinpoint stats window (Dashboard only). Restarts whenever the pose is reset (same keys as the TeleOp).
     private static class Stat {
@@ -150,6 +150,7 @@ public class LimelightReadTest extends LinearOpMode {
             zones.update(pp.x(), pp.y());
             Alliance alliance = RED_ALLIANCE ? Alliance.RED : Alliance.BLUE;
             int[] allowedTags = FieldTags.forZone(zones.getFirstZoneId(), alliance);
+            boolean hiveTipped = localizer.isTipped(allowedTags); // TIP DETECTION
 
             // FTC Dashboard only: Pinpoint x, y, heading + stats
             TelemetryPacket packet = new TelemetryPacket();
@@ -159,6 +160,7 @@ public class LimelightReadTest extends LinearOpMode {
             packet.put("Tags seen", localizer.getTagCount());
             packet.put("Tags used (botpose)", localizer.getBotposeTagCount());
             packet.put("Tags in allowed set", localizer.getTagCount(allowedTags));
+            packet.put("HIVE tipped", hiveTipped);
             packet.put("Result age (ms)", (double) localizer.getResultAgeMs());
             packet.put("Stats period (s)", statsTimer.seconds());
             packet.put("Stats samples", xStat.n);
@@ -175,6 +177,7 @@ public class LimelightReadTest extends LinearOpMode {
             telemetry.addData("Alliance (G1 triangle toggles)", alliance);
             telemetry.addData("Allowed tags", Arrays.toString(allowedTags));
             telemetry.addData("Tags in allowed set", localizer.getTagCount(allowedTags));
+            telemetry.addData("HIVE tipped", hiveTipped);
             telemetry.addData("Tag IDs in allowed set", localizer.getTagIds(allowedTags));
             telemetry.addData("LL valid", localizer.isResultValid());
             telemetry.addData("LL MT2 available", localizer.hasMt2Result());
