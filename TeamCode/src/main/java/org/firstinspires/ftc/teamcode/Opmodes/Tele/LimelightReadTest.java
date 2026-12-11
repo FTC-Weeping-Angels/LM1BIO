@@ -150,7 +150,7 @@ public class LimelightReadTest extends LinearOpMode {
             zones.update(pp.x(), pp.y());
             Alliance alliance = RED_ALLIANCE ? Alliance.RED : Alliance.BLUE;
             int[] allowedTags = FieldTags.forZone(zones.getFirstZoneId(), alliance);
-            boolean hiveTipped = localizer.isTipped(allowedTags);
+            boolean hiveTipped = localizer.isTipped(allowedTags); // TIP DETECTION
 
             // FTC Dashboard only: Pinpoint x, y, heading + stats
             TelemetryPacket packet = new TelemetryPacket();

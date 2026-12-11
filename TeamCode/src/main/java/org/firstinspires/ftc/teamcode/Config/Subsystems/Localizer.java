@@ -36,8 +36,8 @@ public class Localizer {
     public static final double START_X_IN = 15, START_Y_IN = 92.1, START_HEADING_DEG = -90;
 
     /**
-     * Tags from the allowed set that mean the HIVE is tipped: more than one CELL face is visible,
-     * i.e. the cluster no longer reads as a single face. Dashboard-tunable.
+     * TIP DETECTION: tags from the allowed set that mean the HIVE is tipped: more than one CELL
+     * face is visible, i.e. the cluster no longer reads as a single face. Dashboard-tunable.
      */
     public static int TIPPED_MIN_TAGS = 2;
 
@@ -277,8 +277,8 @@ public class Localizer {
     }
 
     /**
-     * True when the HIVE is tipped: at least {@link #TIPPED_MIN_TAGS} tags from the allowed set are
-     * visible, i.e. the camera sees more than one CELL face.
+     * TIP DETECTION: true when the HIVE is tipped: at least {@link #TIPPED_MIN_TAGS} tags from the
+     * allowed set are visible, i.e. the camera sees more than one CELL face.
      *
      * <p>Reads a fresh Limelight frame on every call, unlike {@link #getTagCount(int...)}, which
      * reports whichever frame {@link #relocalize()} / {@link #getLimelightPose()} last polled.

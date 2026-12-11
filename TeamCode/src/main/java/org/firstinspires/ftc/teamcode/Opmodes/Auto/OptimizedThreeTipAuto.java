@@ -32,10 +32,10 @@ public class OptimizedThreeTipAuto extends OpModeCommand {
     /**
      * When true the auto stays live after the last path instead of shutting down: the drivetrain
      * holds the park pose, the flywheel keeps spinning at the LUT RPM for the parked distance, and
-     * the turret keeps tracking the hive until the Driver Station ends the match at 30 s. Set to
-     * false to restore the old "park, then idle the shooter" behavior.
+     * the turret keeps tracking the hive until the Driver Station ends the match at 30 s. Defaults
+     * to false, which parks and then idles the shooter.
      */
-    public static boolean keepRunningAfterPaths = true;
+    public static boolean keepRunningAfterPaths = false;
     private static final double STARTING_SHOOTER_HOOD_POSITION = 0.9;
 
     private Robot r;
@@ -169,10 +169,10 @@ public class OptimizedThreeTipAuto extends OpModeCommand {
                 markPath("shoot7ToPark"),
                 new FollowPath(r, paths.next()),
                 r.i.idle(),
-                // Do not shut the robot down here: the Driver Station already ends the OpMode at
-                // 30 s, so until then the drivetrain keeps holding the park pose, the flywheel
-                // stays at the LUT RPM for the parked distance, and the turret keeps tracking.
-                // Only stop() (or keepRunningAfterPaths = false) kills the shooter.
+                // After the park path the Drivetrain keeps holding the pose until the Driver Station
+                // ends the OpMode at 30 s. The shooter hold is opt-in: with keepRunningAfterPaths =
+                // false (the default) the flywheel is stopped here, while true keeps it spinning at
+                // the LUT RPM for the parked distance and the turret tracking the hive.
                 new InstantCommand(() -> {
                     // The path list is done, so freeze the auto clock: the hold tail below is not
                     // route time and should not count against the 30 s budget in telemetry.
