@@ -41,7 +41,7 @@ public class threetip extends OpModeCommand {
      * drivetrain time to finish braking out of the path and stops the camera/servos moving mid-read.
      * Used before every shot except the preload (Shoot 1); Dashboard-tunable.
      */
-    public static double SETTLE_BEFORE_SHOT_MS = 500;
+    public static double SETTLE_BEFORE_SHOT_MS = 600;
     private static final double HIVE_SELECTION_Y_IN = 70.75;
     private static final double STARTING_SHOOTER_HOOD_POSITION = 0.9;
 
@@ -115,7 +115,7 @@ public class threetip extends OpModeCommand {
                 new FollowPath(r, paths.next()),
                 // The preload shot keeps a fixed settle time; every shot after it uses
                 // SETTLE_BEFORE_SHOT_MS.
-                new WaitCommand(600),
+                new WaitCommand(450),
                 markPath("Shoot 1"),
                 shoot(), // Shoot preload at the Shoot 1 pose.
                 markPath("shoot1ToGarden"),
@@ -125,8 +125,8 @@ public class threetip extends OpModeCommand {
                 ),
 //                new WaitCommand(400),
                 markPath("gardenToShoot2"),
+                r.i.flowerdown(),
                 new FollowPath(r, paths.next()),
-                new InstantCommand(() -> r.i.flowerdown()),
 //                // TIP DETECTION example: shoot at Shoot 2 only while the HIVE has not tipped. isTipped() reads
 //                // its own Limelight frame right here (the tag set comes from the current zone and
 //                // alliance), so there is no cached frame to wait for and nothing extra to poll.
@@ -164,13 +164,13 @@ public class threetip extends OpModeCommand {
                 new FollowPath(r, paths.next()),
                 // Same settle wait as the other shooting poses: the tip read and the shot below both
                 // happen right after the path completes.
-                new WaitCommand((long) SETTLE_BEFORE_SHOT_MS),
                 new ConditionalCommand(
                         new InstantCommand(),   // TIP DETECTION: tipped -> hold the shot
                         // TIP DETECTION: not tipped -> shoot. Shooting here means the robot is
                         // empty, so flag the recovery shot for the next shooting pose.
                         new SequentialCommandGroup(
                                 new InstantCommand(() -> tipRecovery = true),
+                                new WaitCommand((long) SETTLE_BEFORE_SHOT_MS - 200),
                                 shoot()),
                         () -> localizer.isTipped(r.allowedTagIds())), // TIP DETECTION
                 markPath("back2ToShoot5"),
@@ -205,7 +205,7 @@ public class threetip extends OpModeCommand {
                         new SequentialCommandGroup(
                                 new InstantCommand(() -> r.i.setNectarPosition(0.33)),
                                 new WaitCommand(300),
-                                new InstantCommand(() -> r.i.setdroppos(0.7))
+                                new InstantCommand(() -> r.i.setdroppos(0.99))
                         )
                 ),
 

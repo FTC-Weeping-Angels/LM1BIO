@@ -24,17 +24,17 @@ import com.seattlesolvers.solverslib.command.SubsystemBase;
 
 @Config
 public class Intake extends SubsystemBase {
-    public static double TOP_BALL_TRANSFER_DELAY_MS = 825;
+    public static double TOP_BALL_TRANSFER_DELAY_MS = 720;
     public static double TOP_BALL_INTAKE_TIMEOUT_MS = 2500;
 
     // ---- jam detection (tune on FTC Dashboard) ----
     /** Roller current that counts as a jam on a partially drained battery. */
-    public static double JAM_CURRENT_AMPS = 8.7;
+    public static double JAM_CURRENT_AMPS = 8.75;
     /**
      * Roller current that counts as a jam on a fresh battery. Higher pack voltage pushes more
      * current through the same stalled motor, so the threshold has to rise with the battery.
      */
-    public static double JAM_CURRENT_AMPS_HIGH_VOLTS = 8.96;
+    public static double JAM_CURRENT_AMPS_HIGH_VOLTS = 8.99;
     /**
      * Battery voltage at which the higher threshold is used. The voltage is latched when a fresh
      * intake starts, so load sag mid-intake cannot flip the threshold back and forth.
