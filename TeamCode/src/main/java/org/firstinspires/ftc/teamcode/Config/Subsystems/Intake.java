@@ -362,6 +362,11 @@ public class Intake extends SubsystemBase {
         return topball;
     }
 
+    /** True when both ball sensors see a ball, i.e. the robot is full (4 balls). */
+    public boolean hasFourBalls() {
+        return topball.getState() && bottomball.getState();
+    }
+
     public Servo getstopper() {
         return blocker;
     }
