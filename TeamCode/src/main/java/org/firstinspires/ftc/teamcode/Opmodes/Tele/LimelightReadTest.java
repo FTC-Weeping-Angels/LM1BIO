@@ -32,7 +32,7 @@ public class LimelightReadTest extends LinearOpMode {
     /** Alliance whose HIVE this robot scores in; narrows the allowed tag set. Dashboard-tunable. */
     public static boolean RED_ALLIANCE = false;
 
-    // Pinpoint stats window (Dashboard only). Restarts whenever the pose is reset with Square/Circle.
+    // Pinpoint stats window (Dashboard only). Restarts whenever the pose is reset (same keys as the TeleOp).
     private static class Stat {
         int n = 0;
         double sum = 0, min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
@@ -68,9 +68,6 @@ public class LimelightReadTest extends LinearOpMode {
         zones = Robot.createFieldHalves();
         FtcDashboard dashboard = FtcDashboard.getInstance();
 
-        boolean previousSquare = false;
-        boolean previousCircle = false;
-
         Gamepad currentGamepad1 = new Gamepad();
         Gamepad currentGamepad2 = new Gamepad();
         Gamepad previousGamepad1 = new Gamepad();
@@ -103,16 +100,19 @@ public class LimelightReadTest extends LinearOpMode {
             drive.rightRearPower = Range.clip(drive.Speed - drive.Strafe - drive.Turn, -1, 1);
             drive.updateMotorPowers();
 
-            if (gamepad1.square && !previousSquare) {
-                localizer.setPose(63, 133, Math.toRadians(-90));
+            // Start-pose resets, same buttons and poses as the TeleOp (testingtele).
+            if (currentGamepad1.square && !previousGamepad1.square) {
+                localizer.setPose(38, 72, Math.toRadians(0));
                 statsRestart = true;
             }
-            if (gamepad1.circle && !previousCircle) {
-                localizer.setPose(58, 131.7, Math.toRadians(90));
+            if (currentGamepad2.circle && !previousGamepad2.circle) { // garden corner
+                localizer.setPose(113, 72, Math.toRadians(180));
                 statsRestart = true;
             }
-            previousSquare = gamepad1.square;
-            previousCircle = gamepad1.circle;
+            if (currentGamepad2.square && !previousGamepad2.square) { // hp corner
+                localizer.setPose(113, 72, Math.toRadians(180));
+                statsRestart = true;
+            }
 
             turret.setTargetDegrees(0);
             turret.update();
