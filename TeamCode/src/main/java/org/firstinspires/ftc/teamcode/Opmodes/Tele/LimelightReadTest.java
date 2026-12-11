@@ -53,7 +53,6 @@ public class LimelightReadTest extends LinearOpMode {
     private boolean previousGamepad2LeftBumper = false;
     private boolean previousGamepad2RightBumper = false;
     private boolean turretEnabled = false;
-    private boolean previousGamepad1Triangle = false;
     private RayCasting zones;
 
     @Override
@@ -76,6 +75,7 @@ public class LimelightReadTest extends LinearOpMode {
         while (!opModeIsActive() && opModeInInit()) {
             localizer.initLoop();
             telemetry.addLine("Press play. Turret holds zero, Limelight is read only.");
+            telemetry.addLine("G1 Triangle: switch alliance (RED/BLUE tag set).");
             telemetry.update();
         }
 
@@ -104,6 +104,10 @@ public class LimelightReadTest extends LinearOpMode {
             if (currentGamepad1.square && !previousGamepad1.square) {
                 localizer.setPose(38, 72, Math.toRadians(0));
                 statsRestart = true;
+            }
+            // G1 Triangle: switch which alliance's HIVE bounds the allowed tag set.
+            if (currentGamepad1.triangle && !previousGamepad1.triangle) {
+                RED_ALLIANCE = !RED_ALLIANCE;
             }
             if (currentGamepad2.circle && !previousGamepad2.circle) { // garden corner
                 localizer.setPose(113, 72, Math.toRadians(180));
@@ -168,7 +172,7 @@ public class LimelightReadTest extends LinearOpMode {
             telemetry.addData("Tags used (botpose)", localizer.getBotposeTagCount());
             telemetry.addData("Tag IDs", localizer.getTagIds());
             telemetry.addData("Zone", zones.isInside() ? zones.getZoneIds().toString() : "none");
-            telemetry.addData("Alliance", alliance);
+            telemetry.addData("Alliance (G1 triangle toggles)", alliance);
             telemetry.addData("Allowed tags", Arrays.toString(allowedTags));
             telemetry.addData("Tags in allowed set", localizer.getTagCount(allowedTags));
             telemetry.addData("Tag IDs in allowed set", localizer.getTagIds(allowedTags));
