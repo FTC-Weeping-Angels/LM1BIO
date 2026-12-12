@@ -73,7 +73,7 @@ public class Intake extends SubsystemBase {
     /** Transfer motor power used by {@link #transfer()} below {@link #TRANSFER_VOLTS_THRESHOLD}. */
     public static double TRANSFER_POWER_LOW_VOLTS = 1.0;
 
-    private DcMotor intake1;
+    private DcMotorEx intake1;
     private DcMotorEx intake2;
     private Servo blocker;
     private Servo dropdown, nectar;
@@ -99,7 +99,7 @@ public class Intake extends SubsystemBase {
             ledFlashTimer = new ElapsedTime();
 
     public Intake(HardwareMap hardwareMap){
-        intake1 = hardwareMap.dcMotor.get("transfer");
+        intake1 = hardwareMap.get(DcMotorEx.class, "transfer");
         intake2 = hardwareMap.get(DcMotorEx.class, "intake");
         intake1.setDirection(DcMotor.Direction.REVERSE);
         intake2.setDirection(DcMotor.Direction.FORWARD);
@@ -259,11 +259,11 @@ public class Intake extends SubsystemBase {
     /** Writes the requested powers, unless a jam recovery pulse is active. */
     private void applyOutputs() {
         if (unjamming) {
-            intake2.setPower(JAM_OUTAKE_POWER);
-            intake1.setPower(JAM_TRANSFER_POWER);
+            intake2.setVelocity(JAM_OUTAKE_POWER * 5900);
+            intake1.setVelocity(JAM_TRANSFER_POWER * 5900);
         } else {
-            intake2.setPower(reqIntakePower);
-            intake1.setPower(reqTransferPower);
+            intake2.setVelocity(reqIntakePower*5900);
+            intake1.setVelocity(reqTransferPower*5900);
         }
         blocker.setPosition(reqBlockPos);
     }

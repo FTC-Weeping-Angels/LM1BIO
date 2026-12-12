@@ -29,7 +29,7 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 @Autonomous(name = "threetip", group = "Autonomous")
 @Config
 public class threetip extends OpModeCommand {
-    public static boolean debug = true;
+    public static boolean debug = false;
     /**
      * When true the auto stays live after the last path instead of shutting down: the drivetrain
      * holds the park pose, the flywheel keeps spinning at the LUT RPM for the parked distance, and
@@ -141,6 +141,7 @@ public class threetip extends OpModeCommand {
                 // Shoot 3* techically, thats how I am labling it dont worry about it.
                 new WaitCommand((long) SETTLE_BEFORE_SHOT_MS),
                 markPath("Shoot 3"),
+                r.i.flowerdown(),
                 shoot(),
 
                 //Shoot 4, the flower is already down

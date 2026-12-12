@@ -31,7 +31,7 @@ import org.firstinspires.ftc.teamcode.Util.RobotConstants;
 @TeleOp(name="testing", group="Linear OpMode")
 @Config
 public class testingtele extends LinearOpMode {
-    public static boolean debug = true;
+    public static boolean debug = false;
     private static final double SHOOTER_VELOCITY_ADJUST_STEP = 25.0;
     private static final double MAX_SHOOTER_VELOCITY_TICKS_PER_SEC = 5200.0;
     private static final double HOOD_ADJUST_STEP = 0.01;
@@ -213,11 +213,21 @@ public class testingtele extends LinearOpMode {
             if (currentGamepad2.right_bumper && !previousGamepad2RightBumper) {
                 turret.adjustAimOffsetDeg(TURRET_AIM_OFFSET_STEP_DEG);
             }
-            if (currentGamepad2.dpad_up && !previousGamepad2.dpad_up) {
+            if (currentGamepad2.triangle && !previousGamepad2.triangle) {
                 shooterVelocityOffset += SHOOTER_VELOCITY_ADJUST_STEP;
             }
-            if (currentGamepad2.dpad_down && !previousGamepad2.dpad_down) {
+            if (currentGamepad2.cross && !previousGamepad2.cross) {
                 shooterVelocityOffset -= SHOOTER_VELOCITY_ADJUST_STEP;
+            }
+            if (currentGamepad2.dpad_up && !previousGamepad2.dpad_up) {
+                intake.setnectardown();
+                nectarDropdownTimer.reset();
+                nectarDropdownPhase = 2;
+            }
+            if (currentGamepad2.dpad_down && !previousGamepad2.dpad_down) {
+                intake.setdroppos(0.99);
+                nectarDropdownTimer.reset();
+                nectarDropdownPhase = 1;
             }
             if (currentGamepad2.dpad_left && !previousGamepad2.dpad_left) {
                 intake.setdroppos(0.99);
@@ -273,9 +283,12 @@ public class testingtele extends LinearOpMode {
                 }
             } else if (currentGamepad1.left_trigger >= 0.5) {
                 intake.set(-1, -1, intake.UP);
-            } else {
+            } else if (currentGamepad1.left_bumper) {
+                intake.set(0, 1, intake.UP);
+            }else {
                 intake.set(0, 0);
             }
+
 
             intake.updateBallDetectionLed();
 
