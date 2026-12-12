@@ -11,6 +11,7 @@ import com.seattlesolvers.solverslib.command.CommandScheduler;
 import com.seattlesolvers.solverslib.command.ConditionalCommand;
 import com.seattlesolvers.solverslib.command.InstantCommand;
 import com.seattlesolvers.solverslib.command.ParallelCommandGroup;
+import com.seattlesolvers.solverslib.command.ParallelDeadlineGroup;
 import com.seattlesolvers.solverslib.command.RunCommand;
 import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
 import com.seattlesolvers.solverslib.command.WaitCommand;
@@ -28,7 +29,7 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 @Autonomous(name = "threetip", group = "Autonomous")
 @Config
 public class threetip extends OpModeCommand {
-    public static boolean debug = false;
+    public static boolean debug = true;
     /**
      * When true the auto stays live after the last path instead of shutting down: the drivetrain
      * holds the park pose, the flywheel keeps spinning at the LUT RPM for the parked distance, and
@@ -41,7 +42,7 @@ public class threetip extends OpModeCommand {
      * drivetrain time to finish braking out of the path and stops the camera/servos moving mid-read.
      * Used before every shot except the preload (Shoot 1); Dashboard-tunable.
      */
-    public static double SETTLE_BEFORE_SHOT_MS = 600;
+    public static double SETTLE_BEFORE_SHOT_MS = 400;
     private static final double HIVE_SELECTION_Y_IN = 70.75;
     private static final double STARTING_SHOOTER_HOOD_POSITION = 0.9;
 
@@ -113,34 +114,36 @@ public class threetip extends OpModeCommand {
         scheduler.schedule(new SequentialCommandGroup(
                 markPath("preloadToShoot1"),
                 new FollowPath(r, paths.next()),
-                // The preload shot keeps a fixed settle time; every shot after it uses
-                // SETTLE_BEFORE_SHOT_MS.
+
+                // preload Spinup
                 new WaitCommand(450),
                 markPath("Shoot 1"),
                 shoot(), // Shoot preload at the Shoot 1 pose.
+
+                // to Garden
                 markPath("shoot1ToGarden"),
                 new ParallelCommandGroup(
                         r.i.intakeUntilTopBall(),
                         new FollowPath(r, paths.next())
                 ),
-//                new WaitCommand(400),
-                markPath("gardenToShoot2"),
-                r.i.flowerdown(),
-                new FollowPath(r, paths.next()),
-//                // TIP DETECTION example: shoot at Shoot 2 only while the HIVE has not tipped. isTipped() reads
-//                // its own Limelight frame right here (the tag set comes from the current zone and
-//                // alliance), so there is no cached frame to wait for and nothing extra to poll.
-//                new ConditionalCommand(
-//                        new InstantCommand(),   // tipped: hold the shot
-//                        shoot(),                // not tipped: shoot
-//                        () -> localizer.isTipped(r.allowedTagIds())),
-                // Move from Shoot 2 toward the cross / Shoot 3 area.
-                markPath("shoot2ToCrossShoot3"),
-                new FollowPath(r, paths.next()),
+
+                // to Shoot 3*
+                markPath("gardenToCrossShoot3"),
+                new ParallelDeadlineGroup(
+                        new FollowPath(r, paths.next()),
+                        new SequentialCommandGroup(
+                                new WaitCommand(1000),
+                                r.i.flowerdown()
+                        )
+                ),
+
+                // Shoot 3* techically, thats how I am labling it dont worry about it.
                 new WaitCommand((long) SETTLE_BEFORE_SHOT_MS),
                 markPath("Shoot 3"),
                 shoot(),
-                markPath("shoot3ToFlower"),
+
+                //Shoot 4, the flower is already down
+                markPath("shoot3ToFlowerShoot4"),
                 new ParallelCommandGroup(
                         r.i.intakeUntilTopBall(),
                         new FollowPath(r, paths.next()
@@ -149,78 +152,65 @@ public class threetip extends OpModeCommand {
                 new WaitCommand((long) SETTLE_BEFORE_SHOT_MS),
                 markPath("Shoot 4"),
                 shoot(),
-                markPath("flowerToBackShoot4"),
-                new FollowPath(r, paths.next()),
+
+                // to Alliance
+                markPath("flowerShoot4ToAlliance"),
                 r.i.flowerup(),
-                new WaitCommand(200),
-                markPath("back4ToAlliance"),
                 new ParallelCommandGroup(
-                        r.i.intake(),
-                        new FollowPath(r, paths.next()
-                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.92)
+                        r.i.intakeUntilTopBall(),
+                        new FollowPath(r,paths.next())
                 ),
-                new WaitCommand(400),
+
+                // to Check double tip.
                 markPath("allianceToBack2"),
                 new FollowPath(r, paths.next()),
-                // Same settle wait as the other shooting poses: the tip read and the shot below both
-                // happen right after the path completes.
+                new WaitCommand((long) SETTLE_BEFORE_SHOT_MS),
                 new ConditionalCommand(
                         new InstantCommand(),   // TIP DETECTION: tipped -> hold the shot
                         // TIP DETECTION: not tipped -> shoot. Shooting here means the robot is
                         // empty, so flag the recovery shot for the next shooting pose.
                         new SequentialCommandGroup(
                                 new InstantCommand(() -> tipRecovery = true),
-                                new WaitCommand((long) SETTLE_BEFORE_SHOT_MS - 200),
                                 shoot()),
                         () -> localizer.isTipped(r.allowedTagIds())), // TIP DETECTION
+
+                // to Shoot 5
                 markPath("back2ToShoot5"),
+                r.i.flowerdown(),
                 new FollowPath(r, paths.next()),
                 new WaitCommand((long) SETTLE_BEFORE_SHOT_MS),
                 markPath("Shoot 5"),
-                // tipRecovery is true when the tip-detection shot at "Back 2" already fired with an
-                // empty robot, so this pose has no balls to shoot and must be skipped.
                 new ConditionalCommand(
                         new InstantCommand(),   // tipRecovery: already shot, nothing to fire
                         shoot(),                // no recovery: normal shot
                         () -> tipRecovery),
-                markPath("shoot5ToAlign2"),
-                r.i.flowerdown(),
-                new FollowPath(r, paths.next()),
-                markPath("align2ToFlower2"),
+
+
+                // to Flower2
+                markPath("shoot5ToFlower2"),
                 new ParallelCommandGroup(
                         r.i.intakeUntilTopBall(),
                         new FollowPath(r, paths.next()
                                 .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.90)
                 ),
-                new WaitCommand(400),
+
+                // to Shoot6
                 markPath("flower2ToShoot6"),
                 new FollowPath(r, paths.next()),
+                r.i.nectardown(),
                 new WaitCommand((long) SETTLE_BEFORE_SHOT_MS),
                 markPath("Shoot 6"),
-                // The nectar/flower moves run alongside the shot. They use requirement-free
-                // InstantCommands: a ParallelCommandGroup throws if two of its children require the
-                // same subsystem, and shoot() already requires Intake via r.i.transfer().
+                shoot(),
                 new ParallelCommandGroup(
-                        shoot(),
                         new SequentialCommandGroup(
-                                new InstantCommand(() -> r.i.setNectarPosition(0.33)),
                                 new WaitCommand(300),
-                                new InstantCommand(() -> r.i.setdroppos(0.99))
-                        )
-                ),
-
-                new ParallelCommandGroup(
+                                r.i.flowerup()
+                                ),
                         markPath("shoot6ToPark"),
                         new FollowPath(r, paths.next())
                 ),
                 r.i.idle(),
-                // idle() opens the blocker (pass-through); close it again while the robot is parked so
-                // nothing can feed the flywheel.
-                r.i.blockerOn(),
-                // After the park path the Drivetrain keeps holding the pose until the Driver Station
-                // ends the OpMode at 30 s. The shooter hold is opt-in: with keepRunningAfterPaths =
-                // false (the default) the flywheel is stopped here, while true keeps it spinning at
-                // the LUT RPM for the parked distance and the turret tracking the hive.
+
                 new InstantCommand(() -> {
                     // The path list is done, so freeze the auto clock: the hold tail below is not
                     // route time and should not count against the 30 s budget in telemetry.
@@ -242,7 +232,7 @@ public class threetip extends OpModeCommand {
         return new SequentialCommandGroup(
                 new InstantCommand(() -> shooterControlEnabled = true),
                 r.i.transfer(),
-                new WaitCommand(1200)
+                new WaitCommand(1000)
         );
     }
 

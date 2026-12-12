@@ -24,7 +24,7 @@ import com.seattlesolvers.solverslib.command.SubsystemBase;
 
 @Config
 public class Intake extends SubsystemBase {
-    public static double TOP_BALL_TRANSFER_DELAY_MS = 720;
+    public static double TOP_BALL_TRANSFER_DELAY_MS = 670;
     public static double TOP_BALL_INTAKE_TIMEOUT_MS = 2500;
 
     // ---- jam detection (tune on FTC Dashboard) ----
@@ -43,13 +43,13 @@ public class Intake extends SubsystemBase {
     /** Ignore current for this long after intake starts, so inrush is not a jam. */
     public static double JAM_ARM_DELAY_MS = 250;
     /** Length of the reverse pulse used to unseat a jammed ball. */
-    public static double JAM_OUTAKE_MS = 80;
+    public static double JAM_OUTAKE_MS = 50;
     /** Ignore current for this long after a recovery pulse, so one jam is not retriggered. */
     public static double JAM_COOLDOWN_MS = 400;
     /** How often the roller current is sampled. Keeps getCurrent() off the hot path. */
     public static double JAM_POLL_MS = 20;
     /** Consecutive over-threshold samples required before recovering. */
-    public static int JAM_CONFIRM_POLLS = 4;
+    public static int JAM_CONFIRM_POLLS = 2;
     /** Power applied to the intake roller during the recovery pulse (reverse = outtake). */
     public static double JAM_OUTAKE_POWER = -0.50;
     /**
