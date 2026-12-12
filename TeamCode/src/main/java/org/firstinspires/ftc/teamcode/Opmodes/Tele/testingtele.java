@@ -28,7 +28,7 @@ import org.firstinspires.ftc.teamcode.Util.RayCasting;
 import org.firstinspires.ftc.teamcode.Util.RobotConstants;
 
 
-@TeleOp(name="testing", group="Linear OpMode")
+@TeleOp(name="LM2 TELEOP", group="Linear OpMode")
 @Config
 public class testingtele extends LinearOpMode {
     public static boolean debug = false;
@@ -95,6 +95,10 @@ public class testingtele extends LinearOpMode {
 
         localizer = new Localizer(hardwareMap);
         rayCast = Robot.createFieldHalves();
+        // Start TeleOp from the auto's last pose: Pinpoint keeps counting through the end-of-auto
+        // glide and across the OpMode switch, and its pose is already in Pedro coordinates (Pedro
+        // writes Pinpoint directly), so adopt it instead of resetting to Localizer.START_*.
+        localizer.setStartFromPinpoint(true);
 
         Gamepad currentGamepad1 = new Gamepad();
         Gamepad currentGamepad2 = new Gamepad();
@@ -107,6 +111,11 @@ public class testingtele extends LinearOpMode {
 
 
             localizer.initLoop();
+            if (localizer.pinpointReady) {
+                telemetry.addData("Start pose (Pinpoint) x, y, deg", "%.2f, %.2f, %.1f",
+                        localizer.getX(), localizer.getY(), Math.toDegrees(localizer.getHeading()));
+            }
+            telemetry.update();
 
             // shooter.sethoodPosition(0.5);
 

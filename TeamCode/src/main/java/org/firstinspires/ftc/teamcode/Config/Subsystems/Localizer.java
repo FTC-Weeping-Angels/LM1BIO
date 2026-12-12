@@ -45,6 +45,8 @@ public class Localizer {
     private final CustomMaths maths = new CustomMaths();
     private boolean startPoseSet = false;
     private boolean pinpointReset = false;
+    /** When true, initLoop() keeps whatever pose Pinpoint already holds instead of START_*. */
+    private boolean startFromPinpointPose = false;
 
     private GoBildaPinpointDriver pinpoint;
     private double appliedPinpointXOffsetIn = Double.NaN;
@@ -72,16 +74,42 @@ public class Localizer {
         limelight.pause();
     }
 
-    /** Call every init-loop iteration. Resets Pinpoint once and assigns the start pose once. */
+    /**
+     * Selects where the first {@link #initLoop()} gets its start pose. Call before the first
+     * {@link #initLoop()}; after that both branches are already latched.
+     *
+     * <ul>
+     *   <li>{@code false} (default): reset Pinpoint and write {@link #START_X_IN},
+     *       {@link #START_Y_IN}, {@link #START_HEADING_DEG}.</li>
+     *   <li>{@code true}: keep the pose Pinpoint is already holding, i.e. start where the last run
+     *       left off. Pinpoint keeps counting through the end-of-auto glide and survives the
+     *       OpMode switch (nothing resets it on construction), and Pedro writes its pose into
+     *       Pinpoint in Pedro coordinates, so no conversion is needed here.</li>
+     * </ul>
+     */
+    public void setStartFromPinpoint(boolean keepExistingPose) {
+        startFromPinpointPose = keepExistingPose;
+    }
+
+    /**
+     * Call every init-loop iteration. Resets Pinpoint once and assigns the start pose once (see
+     * {@link #setStartFromPinpoint(boolean)} for where that pose comes from).
+     */
     public void initLoop() {
         if (!pinpointReset) {
-            pinpoint.resetPosAndIMU();
+            if (!startFromPinpointPose) {
+                pinpoint.resetPosAndIMU();
+            }
             pinpointReset = true;
         }
         pinpoint.update();
         if (!startPoseSet && pinpoint.getLoopTime() > 0) {
-            setPose(START_X_IN, START_Y_IN, Math.toRadians(START_HEADING_DEG)); // Pedro frame
-            pinpoint.update();
+            if (!startFromPinpointPose) {
+                setPose(START_X_IN, START_Y_IN, Math.toRadians(START_HEADING_DEG)); // Pedro frame
+                pinpoint.update();
+            }
+            // startFromPinpointPose: Pinpoint already holds the pose to start from (Pedro inches /
+            // radians), so there is nothing to write.
             startPoseSet = true;
             pinpointReady = true;
         }
