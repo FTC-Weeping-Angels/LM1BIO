@@ -152,16 +152,37 @@ public class LimelightReadTest extends LinearOpMode {
             int[] allowedTags = FieldTags.forZone(zones.getFirstZoneId(), alliance);
             boolean hiveTipped = localizer.isTipped(allowedTags); // TIP DETECTION
 
-            // FTC Dashboard only: Pinpoint x, y, heading + stats
+            // Pose comparison, computed once and mirrored to both telemetry sinks.
+            double llHeadingDeg = ll == null ? Double.NaN : Math.toDegrees(ll.heading());
+            double dX = ll == null ? Double.NaN : ll.x() - pp.x();
+            double dY = ll == null ? Double.NaN : ll.y() - pp.y();
+            double dHeadingDeg = ll == null ? Double.NaN
+                    : AngleUnit.normalizeDegrees(llHeadingDeg - Math.toDegrees(pp.heading()));
+
+            // FTC Dashboard (debug telemetry): mirrors the Driver Station telemetry below.
             TelemetryPacket packet = new TelemetryPacket();
             packet.put("Pinpoint x (in)", pp.x());
             packet.put("Pinpoint y (in)", pp.y());
             packet.put("Pinpoint heading (deg)", Math.toDegrees(pp.heading()));
             packet.put("Tags seen", localizer.getTagCount());
             packet.put("Tags used (botpose)", localizer.getBotposeTagCount());
+            packet.put("Tag IDs", localizer.getTagIds());
+            packet.put("Zone", zones.isInside() ? zones.getZoneIds().toString() : "none");
+            packet.put("Alliance", alliance);
+            packet.put("Allowed tags", Arrays.toString(allowedTags));
             packet.put("Tags in allowed set", localizer.getTagCount(allowedTags));
+            packet.put("Tag IDs in allowed set", localizer.getTagIds(allowedTags));
             packet.put("HIVE tipped", hiveTipped);
-            packet.put("Result age (ms)", (double) localizer.getResultAgeMs());
+            packet.put("LL valid", localizer.isResultValid());
+            packet.put("LL MT2 available", localizer.hasMt2Result());
+            packet.put("LL pipeline (last)", localizer.getLastPipelineIndex());
+            packet.put("LL result age (ms)", (double) localizer.getResultAgeMs());
+            packet.put("Limelight x (in)", ll == null ? Double.NaN : ll.x());
+            packet.put("Limelight y (in)", ll == null ? Double.NaN : ll.y());
+            packet.put("Limelight heading (deg)", llHeadingDeg);
+            packet.put("dX (LL - Pinpoint, in)", dX);
+            packet.put("dY (LL - Pinpoint, in)", dY);
+            packet.put("dHeading (LL - Pinpoint, deg)", dHeadingDeg);
             packet.put("Stats period (s)", statsTimer.seconds());
             packet.put("Stats samples", xStat.n);
             putStats(packet, "x (in)", xStat);
@@ -185,14 +206,12 @@ public class LimelightReadTest extends LinearOpMode {
             telemetry.addData("LL result age (ms)", localizer.getResultAgeMs());
 
             if (ll != null) {
-                double llHeadingDeg = Math.toDegrees(ll.heading());
                 telemetry.addData("Limelight x (in)", "%.2f", ll.x());
                 telemetry.addData("Limelight y (in)", "%.2f", ll.y());
                 telemetry.addData("Limelight heading (deg)", "%.2f", llHeadingDeg);
-                telemetry.addData("dX (LL - Pinpoint, in)", "%.2f", ll.x() - pp.x());
-                telemetry.addData("dY (LL - Pinpoint, in)", "%.2f", ll.y() - pp.y());
-                telemetry.addData("dHeading (LL - Pinpoint, deg)", "%.2f",
-                        AngleUnit.normalizeDegrees(llHeadingDeg - Math.toDegrees(pp.heading())));
+                telemetry.addData("dX (LL - Pinpoint, in)", "%.2f", dX);
+                telemetry.addData("dY (LL - Pinpoint, in)", "%.2f", dY);
+                telemetry.addData("dHeading (LL - Pinpoint, deg)", "%.2f", dHeadingDeg);
             } else {
                 telemetry.addData("Limelight", "no valid pose");
             }

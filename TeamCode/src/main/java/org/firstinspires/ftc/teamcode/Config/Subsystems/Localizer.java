@@ -9,6 +9,7 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.seattlesolvers.solverslib.geometry.Pose2d;
 
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
@@ -345,6 +346,42 @@ public class Localizer {
             }
         }
         return ids;
+    }
+
+    /**
+     * Polls the Limelight once and caches the frame. Use before {@link #getTagCount(int...)} or
+     * {@link #debugTelemetry(Telemetry, int...)} when nothing else polls (e.g. a driver mode).
+     */
+    public void pollLimelight() {
+        pollResult();
+    }
+
+    /**
+     * Pauses Limelight polling, e.g. after a one-shot tip check. The last frame stays cached (and
+     * gets staler), so {@link #isTipped(int...)} / {@link #getLimelightPose()} will start it again.
+     */
+    public void pauseLimelight() {
+        limelight.pause();
+        limelightActive = false;
+    }
+
+    /**
+     * Adds a "Limelight:" debug section from the most recently polled frame. Call
+     * {@link #pollLimelight()} (or {@link #getLimelightPose()} / {@link #isTipped(int...)}) first
+     * or the values describe no frame. Pass the allowed tag set to also show the filtered count.
+     */
+    public void debugTelemetry(Telemetry tel, int... allowedIds) {
+        tel.addLine("Limelight:");
+        tel.addData("Tags seen: ", getTagCount());
+        tel.addData("Tags used (botpose): ", getBotposeTagCount());
+        tel.addData("Tag IDs: ", getTagIds());
+        if (allowedIds != null && allowedIds.length > 0) {
+            tel.addData("Tags allowed: ", getTagCount(allowedIds));
+            tel.addData("Allowed IDs seen: ", getTagIds(allowedIds));
+        }
+        tel.addData("Valid / MT2: ", isResultValid() + " / " + hasMt2Result());
+        tel.addData("Pipeline / age (ms): ", getLastPipelineIndex() + " / " + getResultAgeMs());
+        tel.addLine();
     }
 
     public double getX() {

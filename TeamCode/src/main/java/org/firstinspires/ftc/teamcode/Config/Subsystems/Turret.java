@@ -33,7 +33,7 @@ public class Turret extends SubsystemBase {
 
     public static double p = 0.023, maxDelta;
     /** Maximum commanded servo-position change per second (normalized 0.0–1.0 servo units). */
-    public static double MAX_SERVO_RATE_UNITS_PER_SECOND = 1.62;
+    public static double MAX_SERVO_RATE_UNITS_PER_SECOND = 1.45;
     /** Servo position jump used to recognize a command crossing the turret's wrap boundary. */
     public static double TURRET_WRAP_POSITION_JUMP_THRESHOLD = 0.8;
 

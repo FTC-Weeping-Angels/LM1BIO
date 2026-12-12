@@ -67,7 +67,8 @@ public class threetip extends OpModeCommand {
         r = new Robot(hardwareMap, alliance);
         r.s.stopShooter();
         // TIP DETECTION: the auto localizes with Pedro, but isTipped() still needs a Localizer to
-        // read a Limelight frame. Nothing is polled until isTipped() is called.
+        // read a Limelight frame. The camera stays idle until the approach to Back 2, where
+        // pollLimelight() starts it early enough to have live frames for the one-shot check.
         localizer = new Localizer(hardwareMap);
         paths = new ThreetipPaths();
         r.f.setPose(paths.startPose);
@@ -163,6 +164,10 @@ public class threetip extends OpModeCommand {
 
                 // to Check double tip.
                 markPath("allianceToBack2"),
+                // TIP DETECTION: start scanning before the check. isTipped() reads the latest poll,
+                // so the camera must already be running (and reporting pipeline 9) by the time the
+                // ConditionalCommand below evaluates it; starting it there would read no frame.
+                new InstantCommand(localizer::pollLimelight),
                 new FollowPath(r, paths.next()),
                 new WaitCommand((long) SETTLE_BEFORE_SHOT_MS),
                 new ConditionalCommand(
@@ -172,7 +177,9 @@ public class threetip extends OpModeCommand {
                         new SequentialCommandGroup(
                                 new InstantCommand(() -> tipRecovery = true),
                                 shoot()),
-                        () -> localizer.isTipped(r.allowedTagIds())), // TIP DETECTION
+                        () -> !localizer.isTipped(r.allowedTagIds())), // TIP DETECTION
+                // The tip check is one-shot; stop polling once it (and its shot, if taken) finishes.
+                new InstantCommand(localizer::pauseLimelight),
 
                 // to Shoot 5
                 markPath("back2ToShoot5"),

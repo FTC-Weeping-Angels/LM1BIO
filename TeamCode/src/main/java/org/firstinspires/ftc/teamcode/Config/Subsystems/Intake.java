@@ -353,7 +353,7 @@ public class Intake extends SubsystemBase {
         nectar.setPosition(1.0);
     }
     public void setnectardown() {
-        nectar.setPosition(0.33);
+        nectar.setPosition(0.3);
     }
 
 
@@ -446,7 +446,7 @@ public class Intake extends SubsystemBase {
 
     public Command blockerOff() { return new InstantCommand(() -> setblockpos(UP), this);} // allow pass
 
-    public Command nectardown() { return new InstantCommand(() -> getnectar().setPosition(0.33), this);
+    public Command nectardown() { return new InstantCommand(() -> getnectar().setPosition(0.3), this);
     }
     public Command nectarup() { return new InstantCommand(() -> getnectar().setPosition(1.0), this);
     }

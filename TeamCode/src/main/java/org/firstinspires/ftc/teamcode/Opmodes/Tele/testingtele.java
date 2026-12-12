@@ -117,6 +117,9 @@ public class testingtele extends LinearOpMode {
         telemetry.addData("Status", "Ready");
         telemetry.update();
 
+        intake.setnectardown();
+        nectarDropdownTimer.reset();
+        nectarDropdownPhase = 2;
 
         while (opModeIsActive() && !isStopRequested()) {
 
@@ -130,11 +133,11 @@ public class testingtele extends LinearOpMode {
             //gamepad2
 
             if(currentGamepad2.circle && !previousGamepad2.circle){ //gardencorner
-                localizer.setPose(113, 72, Math.toRadians(180));
+                localizer.setPose(7.7, 8.8, Math.toRadians(0));
             }
 
             if(currentGamepad2.square && !previousGamepad2.square){ //hpcorner
-                localizer.setPose(113, 72, Math.toRadians(180));
+                localizer.setPose(10, 134.5, Math.toRadians(0));
             }
 
 
@@ -334,7 +337,11 @@ public class testingtele extends LinearOpMode {
             Robot.teleTelemetry(telemetry, xPos, yPos, heading, turretEnabled,
                     turret.getAimOffsetDeg(), shooterVelocityOffset);
             telemetry.addData("Zone(s)", rayCast.isInside() ? rayCast.getZoneIds().toString() : "none");
-            if (debug) Robot.addDebug(telemetry, looptime, distanceINCH, shooter, turret, intake);
+            if (debug) {
+                localizer.pollLimelight(); // refresh the cached frame for the vision debug section
+                Robot.addDebug(telemetry, looptime, distanceINCH, shooter, turret, intake);
+                localizer.debugTelemetry(telemetry);
+            }
             telemetry.update();
             localizer.update();
 
