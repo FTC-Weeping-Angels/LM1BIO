@@ -39,8 +39,8 @@ public class testingtele extends LinearOpMode {
     private static final double TURRET_AIM_OFFSET_STEP_DEG = 1.0;
     private static final double INTAKE_BURST_DURATION_SECONDS = 1.1;
     private static final double NECTAR_DROPDOWN_DELAY_MS = 300.0;
-    private static final int FOUR_BALL_RUMBLE_MS = 300;
-    private static final double FOUR_BALL_RUMBLE_POWER = 1.0;
+    private static final int BURST_END_RUMBLE_MS = 250;
+    private static final double BURST_END_RUMBLE_POWER = 1.0;
 
     private static final double DASHBOARD_CENTER_IN = 70.75; // Pedro -> Dashboard display offset
     private Localizer localizer;
@@ -80,7 +80,6 @@ public class testingtele extends LinearOpMode {
     private int nectarDropdownPhase = 0;
     private final ElapsedTime gamepad2IntakeTimer = new ElapsedTime();
     private int gamepad2IntakePhase = 0;
-    private boolean fourBallRumbleArmed = true;
     @Override
     public void runOpMode() {
 
@@ -268,6 +267,9 @@ public class testingtele extends LinearOpMode {
             drive.updateMotorPowers();
             if (intakeBurstActive && intakeBurstTimer.seconds() >= INTAKE_BURST_DURATION_SECONDS) {
                 intakeBurstActive = false;
+                // Burst is over: the four balls should be out, so buzz both controllers.
+                gamepad1.rumble(BURST_END_RUMBLE_POWER, BURST_END_RUMBLE_POWER, BURST_END_RUMBLE_MS);
+                gamepad2.rumble(BURST_END_RUMBLE_POWER, BURST_END_RUMBLE_POWER, BURST_END_RUMBLE_MS);
             }
             // Pause only the timed right-bumper burst while the turret crosses its wrap boundary.
             if (intakeBurstActive && !turret.isWrapping()) {
@@ -284,24 +286,13 @@ public class testingtele extends LinearOpMode {
             } else if (currentGamepad1.left_trigger >= 0.5) {
                 intake.set(-1, -1, intake.UP);
             } else if (currentGamepad1.left_bumper) {
-                intake.set(0, 1, intake.UP);
+                intake.set(0, .8, intake.UP);
             }else {
                 intake.set(0, 0);
             }
 
 
             intake.updateBallDetectionLed();
-
-            // Rumble both controllers once each time the robot fills up (both ball sensors true).
-            if (intake.hasFourBalls()) {
-                if (fourBallRumbleArmed) {
-                    gamepad1.rumble(FOUR_BALL_RUMBLE_POWER, FOUR_BALL_RUMBLE_POWER, FOUR_BALL_RUMBLE_MS);
-                    gamepad2.rumble(FOUR_BALL_RUMBLE_POWER, FOUR_BALL_RUMBLE_POWER, FOUR_BALL_RUMBLE_MS);
-                    fourBallRumbleArmed = false;
-                }
-            } else {
-                fourBallRumbleArmed = true;
-            }
 
 
             if (currentGamepad1.dpad_left) {

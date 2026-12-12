@@ -15,22 +15,23 @@ public class ThreetipPaths {
     private final Pose shoot1ToGardenStart = poseFactory.of(36.9622, 14.7959, 180);
     private final Pose shoot1ToGarden = poseFactory.of(8.0615, 8.8919, 180);
     private final Pose shoot1ToGardenControl1 = poseFactory.of(33.7977, 9.6533, 0);
-    private final Pose gardenToCrossShoot3 = poseFactory.of(33.2067, 127.8783, 90.0139);
+    private final Pose gardenToCrossShoot3 = poseFactory.of(49.7742, 126.9728, 55.397);
     private final Pose gardenToCrossShoot3Control1 = poseFactory.of(33.228, 40.2063, 0);
-    private final Pose gardenToCrossShoot3Segment1Heading = poseFactory.of(33.2067, 127.8783, 180);
+    private final Pose gardenToCrossShoot3Control2 = poseFactory.of(35.8159, 106.7413, 0);
+    private final Pose gardenToCrossShoot3Segment1Heading = poseFactory.of(49.7742, 126.9728, 180);
     private final Pose shoot3ToFlowerShoot4 = poseFactory.of(46.9413, 128.4, 90);
-    private final Pose shoot3ToFlowerShoot4Control1 = poseFactory.of(48.5818, 114.1825, 0);
-    private final Pose flowerShoot4ToAlliance = poseFactory.of(8.0063, 135.9, 180);
+    private final Pose shoot3ToFlowerShoot4Control1 = poseFactory.of(48.4696, 112.8074, 0);
+    private final Pose flowerShoot4ToAlliance = poseFactory.of(8.0063, 136.1, 180);
     private final Pose flowerShoot4ToAllianceControl1 = poseFactory.of(48.8929, 106.8542, 0);
-    private final Pose flowerShoot4ToAllianceControl2 = poseFactory.of(35.8385, 136.5, 0);
-    private final Pose flowerShoot4ToAllianceSegment1Start = poseFactory.of(8.0063, 135.9, 90);
-    private final Pose flowerShoot4ToAllianceSegment1End = poseFactory.of(8.0063, 135.9, 180);
-    private final Pose flowerShoot4ToAllianceSegment2Heading = poseFactory.of(8.0063, 135.9, 180);
-    private final Pose allianceToBack2 = poseFactory.of(32.9991, 127.7424, 135);
-    private final Pose allianceToBack2Segment1Heading = poseFactory.of(32.9991, 127.7424, 180);
-    private final Pose allianceToBack2Segment2Start = poseFactory.of(32.9991, 127.7424, 180);
-    private final Pose allianceToBack2Segment2End = poseFactory.of(32.9991, 127.7424, 135);
-    private final Pose back2ToShoot5 = poseFactory.of(36.9418, 17, 110.0467);
+    private final Pose flowerShoot4ToAllianceControl2 = poseFactory.of(35.8132, 136.5, 0);
+    private final Pose flowerShoot4ToAllianceSegment1Start = poseFactory.of(8.0063, 136.1, 90);
+    private final Pose flowerShoot4ToAllianceSegment1End = poseFactory.of(8.0063, 136.1, 180);
+    private final Pose flowerShoot4ToAllianceSegment2Heading = poseFactory.of(8.0063, 136.1, 180);
+    private final Pose allianceToBack2 = poseFactory.of(39.1687, 127.5829, 125);
+    private final Pose allianceToBack2Segment1Heading = poseFactory.of(39.1687, 127.5829, 180);
+    private final Pose allianceToBack2Segment2Start = poseFactory.of(39.1687, 127.5829, 180);
+    private final Pose allianceToBack2Segment2End = poseFactory.of(39.1687, 127.5829, 125);
+    private final Pose back2ToShoot5 = poseFactory.of(44.9373, 16.8063, 129.4155);
     private final Pose back2ToShoot5Control1 = poseFactory.of(38.2808, 103.8859, 0);
     private final Pose back2ToShoot5Control2 = poseFactory.of(30.6843, 34.1487, 0);
     private final Pose shoot5ToFlower2 = poseFactory.of(15.9, 47.7389, 180);
@@ -39,8 +40,8 @@ public class ThreetipPaths {
     private final Pose shoot5ToFlower2Segment1End = poseFactory.of(15.9, 47.7389, 180);
     private final Pose shoot5ToFlower2Segment2Heading = poseFactory.of(15.9, 47.7389, 180);
     private final Pose flower2ToShoot6Start = poseFactory.of(15.9, 47.7389, 180);
-    private final Pose flower2ToShoot6 = poseFactory.of(37.1628, 15.1183, 120);
-    private final Pose shoot6ToPark = poseFactory.of(15.3636, 93.4935, 105.5433);
+    private final Pose flower2ToShoot6 = poseFactory.of(44.5191, 17.1592, 120);
+    private final Pose shoot6ToPark = poseFactory.of(15.3636, 93.4935, 110.9041);
 
     private int index = 0;
     private static final int PATH_COUNT = 10;
@@ -55,7 +56,8 @@ public class ThreetipPaths {
     }
 
     public Path gardenToCrossShoot3() {
-        return Paths.curve(shoot1ToGarden, gardenToCrossShoot3Control1, gardenToCrossShoot3)
+        return Paths.curve(shoot1ToGarden, gardenToCrossShoot3Control1,
+                gardenToCrossShoot3Control2, gardenToCrossShoot3)
                 .heading(Interpolator.piecewise()
                         .until(0.3, Interpolator.constant(gardenToCrossShoot3Segment1Heading))
                         .until(1, Interpolator.tangent));
@@ -79,7 +81,7 @@ public class ThreetipPaths {
     public Path allianceToBack2() {
         return Paths.line(flowerShoot4ToAlliance, allianceToBack2)
                 .heading(Interpolator.piecewise()
-                        .until(0.6992, Interpolator.constant(allianceToBack2Segment1Heading))
+                        .until(0.6635, Interpolator.constant(allianceToBack2Segment1Heading))
                         .until(1, Interpolator.linear(
                                 allianceToBack2Segment2Start, allianceToBack2Segment2End)));
     }

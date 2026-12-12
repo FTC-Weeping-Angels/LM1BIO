@@ -262,8 +262,8 @@ public class Intake extends SubsystemBase {
             intake2.setVelocity(JAM_OUTAKE_POWER * 5900);
             intake1.setVelocity(JAM_TRANSFER_POWER * 5900);
         } else {
-            intake2.setVelocity(reqIntakePower*5900);
-            intake1.setVelocity(reqTransferPower*5900);
+            intake2.setVelocity(reqIntakePower * 5900);
+            intake1.setVelocity(reqTransferPower * 5900);
         }
         blocker.setPosition(reqBlockPos);
     }

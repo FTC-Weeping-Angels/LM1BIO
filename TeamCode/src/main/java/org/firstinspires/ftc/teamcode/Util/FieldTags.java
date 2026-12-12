@@ -22,6 +22,12 @@ package org.firstinspires.ftc.teamcode.Util;
  * blueGarden |    30-33     |     42-45
  * </pre>
  *
+ * <p>BLUE is the exception: our single auto path is not rotated 180 degrees for the blue side, so
+ * a BLUE robot reads the field from the opposite side. {@link #forZone} therefore swaps
+ * {@link #RED_GARDEN} and {@link #BLUE_GARDEN} for {@link Alliance#BLUE}, selecting the mirrored
+ * cluster (redGarden -> 42-45, blueGarden -> 38-41). RED uses the table above unchanged. This is
+ * a field-flip workaround for the un-rotated path; remove it if the blue path is ever mirrored.
+ *
  * <p>These are used to bound what the Limelight is allowed to count, e.g.
  * {@code localizer.getTagCount(FieldTags.forZone(r.rayCast.getFirstZoneId(), alliance))}.
  */
@@ -86,11 +92,21 @@ public final class FieldTags {
      * robot is off the field halves, e.g. exactly outside them) does not restrict by side, so only
      * the alliance limit applies; a null alliance does not restrict at all.
      *
+     * <p>For {@link Alliance#BLUE} the garden halves are swapped before the lookup (see the class
+     * docs): the blue auto runs the same un-rotated path, so the field is read from the other side.
+     *
      * @param zoneId   current zone from the ray caster, or null
      * @param alliance the alliance this robot is on, or null
      * @return a fresh array of allowed tag IDs
      */
     public static int[] forZone(String zoneId, Alliance alliance) {
+        if (alliance == Alliance.BLUE) {
+            if (RED_GARDEN.equals(zoneId)) {
+                zoneId = BLUE_GARDEN;
+            } else if (BLUE_GARDEN.equals(zoneId)) {
+                zoneId = RED_GARDEN;
+            }
+        }
         int[] side;
         if (BLUE_GARDEN.equals(zoneId)) {
             side = FAR_SIDE;

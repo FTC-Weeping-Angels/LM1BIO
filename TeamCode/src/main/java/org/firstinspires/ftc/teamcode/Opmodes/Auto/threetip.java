@@ -117,7 +117,7 @@ public class threetip extends OpModeCommand {
                 new FollowPath(r, paths.next()),
 
                 // preload Spinup
-                new WaitCommand(450),
+                new WaitCommand(600),
                 markPath("Shoot 1"),
                 shoot(), // Shoot preload at the Shoot 1 pose.
 
@@ -130,26 +130,26 @@ public class threetip extends OpModeCommand {
 
                 // to Shoot 3*
                 markPath("gardenToCrossShoot3"),
-                new ParallelDeadlineGroup(
-                        new FollowPath(r, paths.next()),
-                        new SequentialCommandGroup(
-                                new WaitCommand(1000),
-                                r.i.flowerdown()
-                        )
-                ),
+                new FollowPath(r, paths.next()),
+//                new ParallelDeadlineGroup(
+//                        new SequentialCommandGroup(
+//                                new WaitCommand(1000),
+//                                r.i.flowerdown()
+//                        )
+//                ),
 
                 // Shoot 3* techically, thats how I am labling it dont worry about it.
                 new WaitCommand((long) SETTLE_BEFORE_SHOT_MS),
                 markPath("Shoot 3"),
-                r.i.flowerdown(),
                 shoot(),
+                r.i.flowerdown(),
 
                 //Shoot 4, the flower is already down
                 markPath("shoot3ToFlowerShoot4"),
                 new ParallelCommandGroup(
                         r.i.intakeUntilTopBall(),
                         new FollowPath(r, paths.next()
-                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.92)
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.9)
                 ),
                 new WaitCommand((long) SETTLE_BEFORE_SHOT_MS),
                 markPath("Shoot 4"),
@@ -160,7 +160,8 @@ public class threetip extends OpModeCommand {
                 r.i.flowerup(),
                 new ParallelCommandGroup(
                         r.i.intakeUntilTopBall(),
-                        new FollowPath(r,paths.next())
+                        new FollowPath(r,paths.next()
+                                .with(Constants.foresightConfig.maxPathSpeed.at(.6)), 0.9)
                 ),
 
                 // to Check double tip.
@@ -199,7 +200,7 @@ public class threetip extends OpModeCommand {
                 new ParallelCommandGroup(
                         r.i.intakeUntilTopBall(),
                         new FollowPath(r, paths.next()
-                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.90)
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), .92)
                 ),
 
                 // to Shoot6
