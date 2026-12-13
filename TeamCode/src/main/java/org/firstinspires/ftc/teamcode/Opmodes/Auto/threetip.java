@@ -149,7 +149,7 @@ public class threetip extends OpModeCommand {
                 new ParallelCommandGroup(
                         r.i.intakeUntilTopBall(),
                         new FollowPath(r, paths.next()
-                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.9)
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), 0.92)
                 ),
                 new WaitCommand((long) SETTLE_BEFORE_SHOT_MS),
                 markPath("Shoot 4"),
@@ -161,7 +161,7 @@ public class threetip extends OpModeCommand {
                 new ParallelCommandGroup(
                         r.i.intakeUntilTopBall(),
                         new FollowPath(r,paths.next()
-                                .with(Constants.foresightConfig.maxPathSpeed.at(.6)), 0.9)
+                                .with(Constants.foresightConfig.maxPathSpeed.at(.6)), 0.92)
                 ),
 
                 // to Check double tip.
@@ -200,7 +200,7 @@ public class threetip extends OpModeCommand {
                 new ParallelCommandGroup(
                         r.i.intakeUntilTopBall(),
                         new FollowPath(r, paths.next()
-                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), .92)
+                                .with(Constants.foresightConfig.maxPathSpeed.at(0.75)), .94)
                 ),
 
                 // to Shoot6
