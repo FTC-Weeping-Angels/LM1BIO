@@ -16,7 +16,6 @@ import com.seattlesolvers.solverslib.command.Command;
 import com.seattlesolvers.solverslib.command.InstantCommand;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.teamcode.Control.LookUpTable;
 import org.firstinspires.ftc.teamcode.Util.RobotConstants;
 
@@ -37,7 +36,13 @@ public class Turret extends SubsystemBase {
     /** Servo position jump used to recognize a command crossing the turret's wrap boundary. */
     public static double TURRET_WRAP_POSITION_JUMP_THRESHOLD = 0.8;
 
-    private double servoUnitsPerDegree = 1.0 / 368;
+    // ==== TURRET CALIBRATION (paste from TurretAutoCalibrate) ====
+    public static double TURRET_ZERO_POS = 0.5;
+    public static double SERVO_UNITS_PER_DEGREE = 1.0 / 368.0;
+    public static double SAFE_MIN_POS = 0.5 - 170.7 / 368.0;
+    public static double SAFE_MAX_POS = 0.5 + 180.0 / 368.0;
+    // ==== END TURRET CALIBRATION ====
+
     private final ElapsedTime servoRateTimer = new ElapsedTime();
 
     // Keep the existing target selector and aiming math; source both goals from constants.
@@ -272,13 +277,47 @@ public class Turret extends SubsystemBase {
     }
 
     private double interpolateAngle(double angle) {
-        double inputAngle = AngleUnit.normalizeDegrees(angle) + closeoffset;
+        if (Double.isNaN(angle) || Double.isNaN(TURRET_ZERO_POS)
+                || Double.isNaN(SERVO_UNITS_PER_DEGREE) || SERVO_UNITS_PER_DEGREE == 0.0) {
+            return Double.NaN;
+        }
 
-        inputAngle = Range.clip(inputAngle, -170.7 + closeoffset, 197.7 + closeoffset);
-//-170.7 / 197.7
-        double initialPos = servoUnitsPerDegree * inputAngle;
+        double minPos = Math.min(SAFE_MIN_POS, SAFE_MAX_POS);
+        double maxPos = Math.max(SAFE_MIN_POS, SAFE_MAX_POS);
 
-        return pos = 0.5 + initialPos;
+        // Angles at the two servo-position limits (order depends on the sign of the calibrated slope).
+        double angleAtMinPos = (minPos - TURRET_ZERO_POS) / SERVO_UNITS_PER_DEGREE;
+        double angleAtMaxPos = (maxPos - TURRET_ZERO_POS) / SERVO_UNITS_PER_DEGREE;
+        double rangeLowDeg = Math.min(angleAtMinPos, angleAtMaxPos);
+        double rangeHighDeg = Math.max(angleAtMinPos, angleAtMaxPos);
+
+        // Reference angle to keep a wrapped target on the same side as the previous command.
+        double referenceAngle;
+        if (!Double.isNaN(previousTargetServoPos)) {
+            referenceAngle = (previousTargetServoPos - TURRET_ZERO_POS) / SERVO_UNITS_PER_DEGREE;
+        } else if (!Double.isNaN(cachedServoPos)) {
+            referenceAngle = (cachedServoPos - TURRET_ZERO_POS) / SERVO_UNITS_PER_DEGREE;
+        } else {
+            referenceAngle = angle;
+        }
+
+        double chosenAngle;
+        double kMin = Math.ceil((rangeLowDeg - angle - 1e-9) / 360.0);
+        double kMax = Math.floor((rangeHighDeg - angle + 1e-9) / 360.0);
+        if (kMin <= kMax) {
+            // Pick the reachable 360-degree equivalent closest to the reference angle.
+            double k = Math.rint((referenceAngle - angle) / 360.0);
+            k = Math.max(kMin, Math.min(kMax, k));
+            chosenAngle = angle + 360.0 * k;
+        } else {
+            // No equivalent angle is reachable (turret travel < 360 deg): take the nearer end.
+            double distanceToLow = Math.abs(Math.IEEEremainder(angle - rangeLowDeg, 360.0));
+            double distanceToHigh = Math.abs(Math.IEEEremainder(angle - rangeHighDeg, 360.0));
+            chosenAngle = distanceToHigh < distanceToLow ? rangeHighDeg : rangeLowDeg;
+        }
+
+        double targetPos = TURRET_ZERO_POS + chosenAngle * SERVO_UNITS_PER_DEGREE;
+        return pos = Range.clip(targetPos, minPos, maxPos);
     }
 
 

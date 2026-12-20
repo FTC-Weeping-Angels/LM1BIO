@@ -8,28 +8,35 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
+import java.util.Locale;
+
 /**
- * Turret 90-degree calibration + automatic angle sweep, ported from the LM1Robot
- * TurretCalibrator / TurretTest for a positional-servo turret.
+ * Turret calibration + automatic angle sweep.
  *
- * INIT (calibration):
- *   Left stick X (-1..1)  move the turret servos
- *   A                     mark ZERO (turret facing the direction you want as 0)
- *   B                     mark 90   (turret turned 90 deg CLOCKWISE). Ignored until A is set.
- *   X / Y                 jump to the marked ZERO / 90 position
+ * INIT / calibration:
+ *   Left stick X            move the turret servos (slowly)
+ *   A                       mark ZERO (angle 0)
+ *   B                       mark 90 degrees CLOCKWISE from ZERO (requires A)
+ *   D-pad Down              record current position as SAFE_MIN_POS (lower servo limit)
+ *   D-pad Up                record current position as SAFE_MAX_POS (higher servo limit)
+ *   X / Y                   jump to the marked ZERO / 90 position
  *   Right bumper / trigger  jump to servo position 1.0 (absolute max)
  *   Left bumper / trigger   jump to servo position 0.0 (absolute min)
- *   Options               restart (clears both marks)
+ *   Options                 restart (clears all four marks)
  *
- * From the two marks it works out the servo-position <-> turret-angle relationship and the
- * turret's min/max angle from the servo's full 0..1 travel (the limits set themselves).
+ * The two angle marks give the servo-position <-> turret-angle relationship (zero position
+ * and signed units per degree). The two safe-endpoint marks are recorded manually where the
+ * turret is safe to stop; the sweep only travels between those positions.
  *
- * PLAY: once calibrated, the turret automatically sweeps MIN -> 0 -> MAX -> 0 on repeat, holding
- * HOLD_MS at each. Options during Play goes back to calibration. If you press Play before
- * calibrating, you can still calibrate; the sweep starts as soon as both marks exist.
+ * PLAY: once all four marks are valid, the turret automatically sweeps between SAFE_MIN and
+ * SAFE_MAX through ZERO, stopping at the 90-degree positions on each leg (both 90 CW and
+ * 90 CCW from ZERO) on repeat, holding HOLD_MS at each waypoint. Every waypoint is a target
+ * angle passed through interpolateAngle() using the calibrated ZERO / 90 marks.
+ * Options during Play goes back to calibration. If you press Play before finishing
+ * calibration, the controls stay active and the sweep starts as soon as all four marks exist.
  *
- * Telemetry prints MIN_DEG / MAX_DEG / AT_MIN / AT_MAX to paste into your turret constants.
- * Both servos are driven to the same position (same assumption as the original calibrator).
+ * Telemetry prints a paste-ready block matching the calibration block in Turret.java.
+ * Both servos are driven to the same position.
  */
 @Config
 @TeleOp(name = "Turret Calibration + Sweep", group = "Testing")
@@ -40,27 +47,40 @@ public class TurretAutoCalibrate extends LinearOpMode {
     public static String SERVO_2_NAME = "servo2";
 
     public static double HOLD_MS = 1500;
-    /** Stay this many degrees inside the calculated limits during the sweep (0 = full travel). */
+    /** Stay this many degrees inside the recorded safe limits during the sweep (0 = full travel). */
     public static double LIMIT_MARGIN_DEG = 0;
+    /** A and B marks must differ by at least this many servo units. */
+    public static double MIN_MARK_SPAN = 0.05;
+    /** Maximum commanded servo-position change per second (same slew as Turret.java). */
+    public static double MAX_SERVO_RATE_UNITS_PER_SECOND = 1.45;
 
     private static final double REFERENCE_DEG = 90.0;
-    private static final double MIN_SPAN = 0.01;          // A and B must differ by at least this
     private static final double START_POSITION = 0.5;
     private static final double STICK_RATE_PER_SEC = 0.15; // servo position per second at full stick
     private static final double STICK_DEADBAND = 0.05;
     private static final double TRIGGER_THRESHOLD = 0.5;
-    private static final String[] LABELS = {"MIN", "ZERO", "MAX", "ZERO"};
+    private static final double MAX_STICK_DT_SECONDS = 0.1;
+    private static final double POSITION_EPSILON = 1e-6;
+    private static final double NOMINAL_UNITS_PER_DEGREE = 1.0 / 368.0;
+    private static final String[] LABELS = {
+            "SAFE_MIN", "90_LOW", "ZERO", "90_HIGH",
+            "SAFE_MAX", "90_HIGH", "ZERO", "90_LOW"
+    };
 
     private Servo[] servos;
     private double position = START_POSITION;
+    private double targetPosition = START_POSITION;
     private double lastWritten = Double.NaN;
     private double zeroPos = Double.NaN;
     private double ninetyPos = Double.NaN;
+    private double safeMinPos = Double.NaN;
+    private double safeMaxPos = Double.NaN;
     private String message = "";
 
     private final Gamepad cur = new Gamepad();
     private final Gamepad prev = new Gamepad();
     private final ElapsedTime dt = new ElapsedTime();
+    private final ElapsedTime slewTimer = new ElapsedTime();
 
     @Override
     public void runOpMode() {
@@ -70,11 +90,13 @@ public class TurretAutoCalibrate extends LinearOpMode {
         };
         write();
         dt.reset();
+        slewTimer.reset();
 
         // ---- INIT: calibration ----
         while (!isStarted() && !isStopRequested()) {
             readGamepad();
             calibrate();
+            updateSlew();
             report();
             telemetry.update();
         }
@@ -89,41 +111,71 @@ public class TurretAutoCalibrate extends LinearOpMode {
             readGamepad();
 
             if (cur.options && !prev.options) {
-                zeroPos = Double.NaN;
-                ninetyPos = Double.NaN;
+                clearMarks();
                 message = "Restarted. Mark ZERO with A.";
             }
 
             if (!isCalibrated()) {
                 sweeping = false;
                 calibrate();
-                telemetry.addLine("Not calibrated yet: mark ZERO (A) and 90 CW (B) to start the sweep.");
+                updateSlew();
+                telemetry.addLine("Not calibrated yet: complete ZERO, 90 CW, SAFE_MIN, SAFE_MAX.");
                 report();
                 telemetry.update();
                 continue;
             }
 
-            double[] l = limits();
-            double[] waypoints = {
-                    l[0] + LIMIT_MARGIN_DEG, 0.0, l[1] - LIMIT_MARGIN_DEG, 0.0
+            double marginPos = Math.abs(unitsPerDegree()) * Math.max(0.0, LIMIT_MARGIN_DEG);
+            double maxMarginPos = Math.max(0.0,
+                    Math.min(zeroPos - safeMinPos, safeMaxPos - zeroPos));
+            marginPos = Math.min(marginPos, maxMarginPos);
+            double lowWaypointPos = safeMinPos + marginPos;
+            double highWaypointPos = safeMaxPos - marginPos;
+
+            // Every sweep stop is defined as an angle and converted to a servo position
+            // through interpolateAngle(angle) using the calibrated ZERO / 90 marks.
+            double lowEndAngle = angleAt(lowWaypointPos);
+            double highEndAngle = angleAt(highWaypointPos);
+            double angleLowBound = Math.min(lowEndAngle, highEndAngle);
+            double angleHighBound = Math.max(lowEndAngle, highEndAngle);
+
+            // Order the +90 and -90 stops by position so the sweep works whether increasing
+            // position turns CW or CCW.
+            double lowSide90Angle = interpolateAngle(REFERENCE_DEG) <= interpolateAngle(-REFERENCE_DEG)
+                    ? REFERENCE_DEG : -REFERENCE_DEG;
+            double highSide90Angle = -lowSide90Angle;
+            lowSide90Angle = Range.clip(lowSide90Angle, angleLowBound, angleHighBound);
+            highSide90Angle = Range.clip(highSide90Angle, angleLowBound, angleHighBound);
+
+            double[] waypointAngles = {
+                    lowEndAngle, lowSide90Angle, 0.0, highSide90Angle,
+                    highEndAngle, highSide90Angle, 0.0, lowSide90Angle
             };
 
             if (!sweeping) {
                 sweeping = true;
                 index = 0;
+                targetPosition = interpolateAngle(waypointAngles[index]);
                 hold.reset();
-                position = positionAt(waypoints[index]);
-            } else if (hold.milliseconds() >= HOLD_MS) {
-                index = (index + 1) % waypoints.length;
-                position = positionAt(waypoints[index]);
+            } else if (Math.abs(position - targetPosition) <= POSITION_EPSILON) {
+                if (hold.milliseconds() >= HOLD_MS) {
+                    index = (index + 1) % waypointAngles.length;
+                    targetPosition = interpolateAngle(waypointAngles[index]);
+                    hold.reset();
+                }
+            } else {
+                // Still slewing toward the waypoint: only start counting HOLD_MS on arrival.
                 hold.reset();
             }
-            position = Range.clip(position, 0.0, 1.0);
-            write();
+            targetPosition = Range.clip(targetPosition, lowWaypointPos, highWaypointPos);
+            updateSlew();
 
-            telemetry.addData("Going to", "%s (%.1f deg)", LABELS[index], waypoints[index]);
+            double angleAtMin = angleAt(safeMinPos);
+            double angleAtMax = angleAt(safeMaxPos);
+            telemetry.addData("Going to", "%s (%.1f deg)", LABELS[index], angleAt(position));
             telemetry.addData("Servo position", "%.4f", position);
-            telemetry.addData("Range", "%.1f to %.1f deg", l[0], l[1]);
+            telemetry.addData("Range", "%.1f to %.1f deg",
+                    Math.min(angleAtMin, angleAtMax), Math.max(angleAtMin, angleAtMax));
             telemetry.addLine("Options: back to calibration");
             telemetry.update();
         }
@@ -139,22 +191,21 @@ public class TurretAutoCalibrate extends LinearOpMode {
     }
 
     private void calibrate() {
-        double elapsed = dt.seconds();
+        double elapsed = Math.min(dt.seconds(), MAX_STICK_DT_SECONDS);
         dt.reset();
 
         double stick = cur.left_stick_x;   // -1..1
-        if (Math.abs(stick) > STICK_DEADBAND) position += stick * STICK_RATE_PER_SEC * elapsed;
+        if (Math.abs(stick) > STICK_DEADBAND) targetPosition += stick * STICK_RATE_PER_SEC * elapsed;
 
         boolean rt = cur.right_trigger > TRIGGER_THRESHOLD && !(prev.right_trigger > TRIGGER_THRESHOLD);
         boolean lt = cur.left_trigger > TRIGGER_THRESHOLD && !(prev.left_trigger > TRIGGER_THRESHOLD);
-        if ((cur.right_bumper && !prev.right_bumper) || rt) position = 1.0;
-        if ((cur.left_bumper && !prev.left_bumper) || lt) position = 0.0;
+        if ((cur.right_bumper && !prev.right_bumper) || rt) targetPosition = 1.0;
+        if ((cur.left_bumper && !prev.left_bumper) || lt) targetPosition = 0.0;
 
-        if (cur.x && !prev.x && hasZero()) position = zeroPos;
-        if (cur.y && !prev.y && hasNinety()) position = ninetyPos;
+        if (cur.x && !prev.x && hasZero()) targetPosition = zeroPos;
+        if (cur.y && !prev.y && hasNinety()) targetPosition = ninetyPos;
 
-        position = Range.clip(position, 0.0, 1.0);
-        write();
+        targetPosition = Range.clip(targetPosition, 0.0, 1.0);
 
         if (cur.a && !prev.a) {
             zeroPos = position;
@@ -168,44 +219,82 @@ public class TurretAutoCalibrate extends LinearOpMode {
                 message = "Press A first (mark ZERO).";
             }
         }
+        if (cur.dpad_down && !prev.dpad_down) {
+            safeMinPos = position;
+            message = "Safe MIN marked.";
+        }
+        if (cur.dpad_up && !prev.dpad_up) {
+            safeMaxPos = position;
+            message = "Safe MAX marked.";
+        }
         if (cur.options && !prev.options) {
-            zeroPos = Double.NaN;
-            ninetyPos = Double.NaN;
+            clearMarks();
             message = "Restarted. Mark ZERO with A.";
         }
     }
 
+    private void clearMarks() {
+        zeroPos = Double.NaN;
+        ninetyPos = Double.NaN;
+        safeMinPos = Double.NaN;
+        safeMaxPos = Double.NaN;
+    }
+
     private boolean hasZero() { return !Double.isNaN(zeroPos); }
     private boolean hasNinety() { return !Double.isNaN(ninetyPos); }
+    private boolean hasSafeMin() { return !Double.isNaN(safeMinPos); }
+    private boolean hasSafeMax() { return !Double.isNaN(safeMaxPos); }
+
+    private boolean angleMarksValid() {
+        return hasZero() && hasNinety()
+                && Math.abs(ninetyPos - zeroPos) >= MIN_MARK_SPAN;
+    }
+
+    private boolean safeLimitsValid() {
+        return hasSafeMin() && hasSafeMax() && safeMaxPos > safeMinPos + POSITION_EPSILON;
+    }
+
+    private boolean zeroWithinSafeLimits() {
+        if (!angleMarksValid() || !safeLimitsValid()) return false;
+        return zeroPos >= safeMinPos - POSITION_EPSILON && zeroPos <= safeMaxPos + POSITION_EPSILON;
+    }
 
     private boolean isCalibrated() {
-        return hasZero() && hasNinety() && Math.abs(ninetyPos - zeroPos) >= MIN_SPAN;
+        return angleMarksValid() && safeLimitsValid() && zeroWithinSafeLimits();
+    }
+
+    /** Signed servo units per turret degree. Positive means increasing position turns CW. */
+    private double unitsPerDegree() {
+        return (ninetyPos - zeroPos) / REFERENCE_DEG;
     }
 
     /** Turret angle (deg, + = clockwise from zero) at a servo position. Not clamped. */
     private double angleAt(double pos) {
-        return mapRange(pos, zeroPos, ninetyPos, 0.0, REFERENCE_DEG);
+        double units = unitsPerDegree();
+        if (units == 0.0 || Double.isNaN(units)) return 0.0;
+        return (pos - zeroPos) / units;
     }
 
-    /** Servo position at a turret angle. Not clamped. */
-    private double positionAt(double deg) {
-        return mapRange(deg, 0.0, REFERENCE_DEG, zeroPos, ninetyPos);
+    /** Servo position at a turret angle (deg, + = clockwise from zero), interpolated from ZERO/90. */
+    private double interpolateAngle(double angleDeg) {
+        double units = unitsPerDegree();
+        if (units == 0.0 || Double.isNaN(units)) return zeroPos;
+        return zeroPos + angleDeg * units;
     }
 
-    /** @return { minDeg, maxDeg, atMin, atMax } from the servo's full 0..1 travel. */
-    private double[] limits() {
-        double a0 = angleAt(0.0);
-        double a1 = angleAt(1.0);
-        double minDeg = Math.min(a0, a1);
-        double maxDeg = Math.max(a0, a1);
-        double atMin = Range.clip(positionAt(minDeg), 0.0, 1.0);
-        double atMax = Range.clip(positionAt(maxDeg), 0.0, 1.0);
-        return new double[]{minDeg, maxDeg, atMin, atMax};
-    }
-
-    private static double mapRange(double v, double inMin, double inMax, double outMin, double outMax) {
-        if (inMax == inMin) return outMin;
-        return outMin + (outMax - outMin) * (v - inMin) / (inMax - inMin);
+    /** Slew the commanded servo position toward targetPosition at MAX_SERVO_RATE_UNITS_PER_SECOND. */
+    private void updateSlew() {
+        double elapsed = Math.min(slewTimer.seconds(), MAX_STICK_DT_SECONDS);
+        slewTimer.reset();
+        double maxStep = Math.max(0.0, MAX_SERVO_RATE_UNITS_PER_SECOND) * elapsed;
+        double error = targetPosition - position;
+        if (Math.abs(error) <= maxStep) {
+            position = targetPosition;
+        } else {
+            position += Math.copySign(maxStep, error);
+        }
+        position = Range.clip(position, 0.0, 1.0);
+        write();
     }
 
     private void write() {
@@ -216,27 +305,69 @@ public class TurretAutoCalibrate extends LinearOpMode {
 
     private void report() {
         telemetry.addLine("=== TURRET CALIBRATION ===");
-        if (!hasZero()) telemetry.addLine("1) Move turret to the ZERO direction, press A");
-        else if (!hasNinety()) telemetry.addLine("2) Turn turret 90 deg CLOCKWISE, press B");
-        else telemetry.addLine("Done. A / B again to redo a point. Options = restart.");
+        telemetry.addLine("1) Move to ZERO direction, press A");
+        telemetry.addLine("2) Turn 90 deg CW, press B");
+        telemetry.addLine("3) Move to safe MIN stop, press D-pad DOWN");
+        telemetry.addLine("4) Move to safe MAX stop, press D-pad UP");
         if (!message.isEmpty()) telemetry.addLine(message);
 
         telemetry.addData("Servo position", "%.4f", position);
-        telemetry.addData("Zero (A)", hasZero() ? String.format("%.4f", zeroPos) : "not set");
-        telemetry.addData("90 CW (B)", hasNinety() ? String.format("%.4f", ninetyPos) : "not set");
+        telemetry.addData("Zero (A)", hasZero() ? format4(zeroPos) : "not set");
+        telemetry.addData("90 CW (B)", hasNinety() ? format4(ninetyPos) : "not set");
+        telemetry.addData("Safe MIN (D-pad Down)", hasSafeMin() ? format4(safeMinPos) : "not set");
+        telemetry.addData("Safe MAX (D-pad Up)", hasSafeMax() ? format4(safeMaxPos) : "not set");
 
-        boolean ok = isCalibrated();
-        if (hasZero() && hasNinety() && !ok) {
-            telemetry.addLine("A and B are too close together. Turn the turret further before B.");
+        if (hasZero() && hasNinety()) {
+            double span = ninetyPos - zeroPos;
+            if (Math.abs(span) < MIN_MARK_SPAN) {
+                telemetry.addLine("A and B are too close together. Turn the turret further before B.");
+            } else {
+                double slope = span / REFERENCE_DEG;
+                telemetry.addData("Implied units/deg", "%.8f", slope);
+                if (Math.abs(slope) < NOMINAL_UNITS_PER_DEGREE * 0.5
+                        || Math.abs(slope) > NOMINAL_UNITS_PER_DEGREE * 2.0) {
+                    telemetry.addLine("Warning: 0-90 span looks far from nominal - check B mark.");
+                }
+            }
         }
-        double[] l = ok ? limits() : null;
-        telemetry.addData("Max clockwise", ok ? String.format("%+.1f deg", l[1]) : "n/a");
-        telemetry.addData("Max counterclockwise", ok ? String.format("%+.1f deg", l[0]) : "n/a");
-        telemetry.addData("Turret now", ok ? String.format("%+.1f deg", angleAt(position)) : "n/a");
+        if (hasSafeMin() && hasSafeMax() && !safeLimitsValid()) {
+            telemetry.addLine("Safe MIN must be a lower servo position than Safe MAX.");
+        }
+        if (isCalibrated()) {
+            double angleAtMin = angleAt(safeMinPos);
+            double angleAtMax = angleAt(safeMaxPos);
+            telemetry.addData("Max clockwise", format1(Math.max(angleAtMin, angleAtMax)));
+            telemetry.addData("Max counterclockwise", format1(Math.min(angleAtMin, angleAtMax)));
+            telemetry.addData("Turret now", format1(angleAt(position)));
+            if (ninetyPos < safeMinPos - POSITION_EPSILON || ninetyPos > safeMaxPos + POSITION_EPSILON) {
+                telemetry.addLine("Warning: 90 CW mark lies outside Safe MIN/MAX.");
+            }
+        } else if (angleMarksValid() && safeLimitsValid() && !zeroWithinSafeLimits()) {
+            telemetry.addLine("ZERO must lie between Safe MIN and Safe MAX.");
+        }
+
         telemetry.addLine("--- Turret constants ---");
-        telemetry.addData("MIN_DEG", ok ? String.format("%.1f", l[0]) : "n/a");
-        telemetry.addData("MAX_DEG", ok ? String.format("%.1f", l[1]) : "n/a");
-        telemetry.addData("AT_MIN", ok ? String.format("%.3f", l[2]) : "n/a");
-        telemetry.addData("AT_MAX", ok ? String.format("%.3f", l[3]) : "n/a");
+        if (isCalibrated()) {
+            telemetry.addLine("// ==== TURRET CALIBRATION (paste from TurretAutoCalibrate) ====");
+            telemetry.addLine(String.format(Locale.US,
+                    "public static double TURRET_ZERO_POS = %.4f;", zeroPos));
+            telemetry.addLine(String.format(Locale.US,
+                    "public static double SERVO_UNITS_PER_DEGREE = %.8f;", unitsPerDegree()));
+            telemetry.addLine(String.format(Locale.US,
+                    "public static double SAFE_MIN_POS = %.4f;", safeMinPos));
+            telemetry.addLine(String.format(Locale.US,
+                    "public static double SAFE_MAX_POS = %.4f;", safeMaxPos));
+            telemetry.addLine("// ==== END TURRET CALIBRATION ====");
+        } else {
+            telemetry.addLine("Complete all four marks to print constants.");
+        }
+    }
+
+    private static String format1(double value) {
+        return String.format(Locale.US, "%.1f", value);
+    }
+
+    private static String format4(double value) {
+        return String.format(Locale.US, "%.4f", value);
     }
 }
