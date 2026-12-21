@@ -19,6 +19,7 @@ import java.util.Locale;
  *   B                       mark 90 degrees CLOCKWISE from ZERO (requires A)
  *   D-pad Down              record current position as SAFE_MIN_POS (lower servo limit)
  *   D-pad Up                record current position as SAFE_MAX_POS (higher servo limit)
+ *   D-pad Left / Right      decrease / increase the servo slew rate
  *   X / Y                   jump to the marked ZERO / 90 position
  *   Right bumper / trigger  jump to servo position 1.0 (absolute max)
  *   Left bumper / trigger   jump to servo position 0.0 (absolute min)
@@ -53,6 +54,11 @@ public class TurretAutoCalibrate extends LinearOpMode {
     public static double MIN_MARK_SPAN = 0.05;
     /** Maximum commanded servo-position change per second (same slew as Turret.java). */
     public static double MAX_SERVO_RATE_UNITS_PER_SECOND = 1.45;
+    /** D-pad Left/Right step applied to MAX_SERVO_RATE_UNITS_PER_SECOND. */
+    public static double SLEW_ADJUST_STEP_UNITS_PER_SECOND = 0.1;
+
+    private static final double MIN_SLEW_RATE_UNITS_PER_SECOND = 0.05;
+    private static final double MAX_SLEW_RATE_UNITS_PER_SECOND_LIMIT = 5.0;
 
     private static final double REFERENCE_DEG = 90.0;
     private static final double START_POSITION = 0.5;
@@ -95,6 +101,7 @@ public class TurretAutoCalibrate extends LinearOpMode {
         // ---- INIT: calibration ----
         while (!isStarted() && !isStopRequested()) {
             readGamepad();
+            adjustSlew();
             calibrate();
             updateSlew();
             report();
@@ -109,6 +116,7 @@ public class TurretAutoCalibrate extends LinearOpMode {
 
         while (opModeIsActive()) {
             readGamepad();
+            adjustSlew();
 
             if (cur.options && !prev.options) {
                 clearMarks();
@@ -174,6 +182,7 @@ public class TurretAutoCalibrate extends LinearOpMode {
             double angleAtMax = angleAt(safeMaxPos);
             telemetry.addData("Going to", "%s (%.1f deg)", LABELS[index], angleAt(position));
             telemetry.addData("Servo position", "%.4f", position);
+            telemetry.addData("Slew rate", "%.2f units/s", MAX_SERVO_RATE_UNITS_PER_SECOND);
             telemetry.addData("Range", "%.1f to %.1f deg",
                     Math.min(angleAtMin, angleAtMax), Math.max(angleAtMin, angleAtMax));
             telemetry.addLine("Options: back to calibration");
@@ -188,6 +197,19 @@ public class TurretAutoCalibrate extends LinearOpMode {
     private void readGamepad() {
         prev.copy(cur);
         cur.copy(gamepad1);
+    }
+
+    private void adjustSlew() {
+        if (cur.dpad_left && !prev.dpad_left) {
+            MAX_SERVO_RATE_UNITS_PER_SECOND = Range.clip(
+                    MAX_SERVO_RATE_UNITS_PER_SECOND - SLEW_ADJUST_STEP_UNITS_PER_SECOND,
+                    MIN_SLEW_RATE_UNITS_PER_SECOND, MAX_SLEW_RATE_UNITS_PER_SECOND_LIMIT);
+        }
+        if (cur.dpad_right && !prev.dpad_right) {
+            MAX_SERVO_RATE_UNITS_PER_SECOND = Range.clip(
+                    MAX_SERVO_RATE_UNITS_PER_SECOND + SLEW_ADJUST_STEP_UNITS_PER_SECOND,
+                    MIN_SLEW_RATE_UNITS_PER_SECOND, MAX_SLEW_RATE_UNITS_PER_SECOND_LIMIT);
+        }
     }
 
     private void calibrate() {
@@ -312,6 +334,7 @@ public class TurretAutoCalibrate extends LinearOpMode {
         if (!message.isEmpty()) telemetry.addLine(message);
 
         telemetry.addData("Servo position", "%.4f", position);
+        telemetry.addData("Slew rate", "%.2f units/s (D-pad Left/Right)", MAX_SERVO_RATE_UNITS_PER_SECOND);
         telemetry.addData("Zero (A)", hasZero() ? format4(zeroPos) : "not set");
         telemetry.addData("90 CW (B)", hasNinety() ? format4(ninetyPos) : "not set");
         telemetry.addData("Safe MIN (D-pad Down)", hasSafeMin() ? format4(safeMinPos) : "not set");
