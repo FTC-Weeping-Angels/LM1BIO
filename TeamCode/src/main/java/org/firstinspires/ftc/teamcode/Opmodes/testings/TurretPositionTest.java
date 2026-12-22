@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.Opmodes.Tele;
+package org.firstinspires.ftc.teamcode.Opmodes.testings;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;

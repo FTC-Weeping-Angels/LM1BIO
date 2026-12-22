@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.Opmodes.Tele;
+package org.firstinspires.ftc.teamcode.Opmodes.testings;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
