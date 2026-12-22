@@ -56,7 +56,7 @@ public class KalmanFilter {
         rAdjusted = Math.min(rAdjusted, 10.0);
 
 
-        // kalmain gain
+        // Kalman gain.
         double kx = px / (px + rAdjusted);
         double ky = py / (py + rAdjusted);
 
@@ -70,7 +70,7 @@ public class KalmanFilter {
         y += ky * (llPose.y() - y);
 
 
-        // update uncertainty
+        // Update uncertainty.
         px = (1 - kx) * px;
         py = (1 - ky) * py;
 

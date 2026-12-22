@@ -8,6 +8,9 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
+import org.firstinspires.ftc.teamcode.Config.HardwareConfig;
+import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
+
 import java.util.Locale;
 
 /**
@@ -29,23 +32,22 @@ import java.util.Locale;
  * and signed units per degree). The two safe-endpoint marks are recorded manually where the
  * turret is safe to stop; the sweep only travels between those positions.
  *
- * PLAY: once all four marks are valid, the turret automatically sweeps between SAFE_MIN and
- * SAFE_MAX through ZERO, stopping at the 90-degree positions on each leg (both 90 CW and
- * 90 CCW from ZERO) on repeat, holding HOLD_MS at each waypoint. Every waypoint is a target
- * angle passed through interpolateAngle() using the calibrated ZERO / 90 marks.
- * Options during Play goes back to calibration. If you press Play before finishing
- * calibration, the controls stay active and the sweep starts as soon as all four marks exist.
+ * PLAY: once all four marks are valid, the turret sweeps between SAFE_MIN and SAFE_MAX through
+ * ZERO, stopping at the 90-degree positions on each leg (90 CW and 90 CCW from ZERO), holding
+ * HOLD_MS at each waypoint. Each waypoint angle is converted using the calibrated ZERO/90 marks.
+ * Options during Play returns to calibration. Pressing Play early keeps the calibration controls
+ * active until all four marks exist.
  *
- * Telemetry prints a paste-ready block matching the calibration block in Turret.java.
- * Both servos are driven to the same position.
+ * Telemetry prints values matching the calibration block in Turret.java. Both servos receive the
+ * same position.
  */
 @Config
 @TeleOp(name = "Turret Calibration + Sweep", group = "Testing")
 public class TurretAutoCalibrate extends LinearOpMode {
 
-    // Hardware map names. Change from FTC Dashboard if your turret servos are named differently.
-    public static String SERVO_1_NAME = "servo1";
-    public static String SERVO_2_NAME = "servo2";
+    // Editable from FTC Dashboard if the turret servos use different hardware names.
+    public static String SERVO_1_NAME = HardwareConfig.TURRET_SERVO_1_NAME;
+    public static String SERVO_2_NAME = HardwareConfig.TURRET_SERVO_2_NAME;
 
     public static double HOLD_MS = 1500;
     /** Stay this many degrees inside the recorded safe limits during the sweep (0 = full travel). */
@@ -53,7 +55,7 @@ public class TurretAutoCalibrate extends LinearOpMode {
     /** A and B marks must differ by at least this many servo units. */
     public static double MIN_MARK_SPAN = 0.05;
     /** Maximum commanded servo-position change per second (same slew as Turret.java). */
-    public static double MAX_SERVO_RATE_UNITS_PER_SECOND = 1.45;
+    public static double MAX_SERVO_RATE_UNITS_PER_SECOND = Turret.MAX_SERVO_RATE_UNITS_PER_SECOND;
     /** D-pad Left/Right step applied to MAX_SERVO_RATE_UNITS_PER_SECOND. */
     public static double SLEW_ADJUST_STEP_UNITS_PER_SECOND = 0.1;
 
@@ -67,7 +69,7 @@ public class TurretAutoCalibrate extends LinearOpMode {
     private static final double TRIGGER_THRESHOLD = 0.5;
     private static final double MAX_STICK_DT_SECONDS = 0.1;
     private static final double POSITION_EPSILON = 1e-6;
-    private static final double NOMINAL_UNITS_PER_DEGREE = 1.0 / 368.0;
+    private static final double NOMINAL_UNITS_PER_DEGREE = Turret.NOMINAL_UNITS_PER_DEGREE;
     private static final String[] LABELS = {
             "SAFE_MIN", "90_LOW", "ZERO", "90_HIGH",
             "SAFE_MAX", "90_HIGH", "ZERO", "90_LOW"
@@ -98,7 +100,6 @@ public class TurretAutoCalibrate extends LinearOpMode {
         dt.reset();
         slewTimer.reset();
 
-        // ---- INIT: calibration ----
         while (!isStarted() && !isStopRequested()) {
             readGamepad();
             adjustSlew();
@@ -109,7 +110,6 @@ public class TurretAutoCalibrate extends LinearOpMode {
         }
         if (isStopRequested()) return;
 
-        // ---- PLAY: auto sweep once calibrated ----
         int index = 0;
         boolean sweeping = false;
         ElapsedTime hold = new ElapsedTime();
@@ -140,8 +140,7 @@ public class TurretAutoCalibrate extends LinearOpMode {
             double lowWaypointPos = safeMinPos + marginPos;
             double highWaypointPos = safeMaxPos - marginPos;
 
-            // Every sweep stop is defined as an angle and converted to a servo position
-            // through interpolateAngle(angle) using the calibrated ZERO / 90 marks.
+            // Sweep stops are angles converted through the calibrated ZERO/90 marks.
             double lowEndAngle = angleAt(lowWaypointPos);
             double highEndAngle = angleAt(highWaypointPos);
             double angleLowBound = Math.min(lowEndAngle, highEndAngle);
@@ -190,9 +189,6 @@ public class TurretAutoCalibrate extends LinearOpMode {
         }
     }
 
-    // ================================================================
-    //  CALIBRATION
-    // ================================================================
 
     private void readGamepad() {
         prev.copy(cur);
@@ -216,7 +212,7 @@ public class TurretAutoCalibrate extends LinearOpMode {
         double elapsed = Math.min(dt.seconds(), MAX_STICK_DT_SECONDS);
         dt.reset();
 
-        double stick = cur.left_stick_x;   // -1..1
+        double stick = cur.left_stick_x;
         if (Math.abs(stick) > STICK_DEADBAND) targetPosition += stick * STICK_RATE_PER_SEC * elapsed;
 
         boolean rt = cur.right_trigger > TRIGGER_THRESHOLD && !(prev.right_trigger > TRIGGER_THRESHOLD);
@@ -380,6 +376,10 @@ public class TurretAutoCalibrate extends LinearOpMode {
                     "public static double SAFE_MIN_POS = %.4f;", safeMinPos));
             telemetry.addLine(String.format(Locale.US,
                     "public static double SAFE_MAX_POS = %.4f;", safeMaxPos));
+            telemetry.addLine("// Optional: copy if you tuned slew rate on Dashboard");
+            telemetry.addLine(String.format(Locale.US,
+                    "public static double MAX_SERVO_RATE_UNITS_PER_SECOND = %.4f;",
+                    MAX_SERVO_RATE_UNITS_PER_SECOND));
             telemetry.addLine("// ==== END TURRET CALIBRATION ====");
         } else {
             telemetry.addLine("Complete all four marks to print constants.");

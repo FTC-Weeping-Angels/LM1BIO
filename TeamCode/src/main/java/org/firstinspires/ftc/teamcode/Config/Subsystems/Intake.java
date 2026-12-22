@@ -1,33 +1,40 @@
 package org.firstinspires.ftc.teamcode.Config.Subsystems;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.qualcomm.robotcore.hardware.AnalogInput;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
-import com.qualcomm.robotcore.hardware.ServoImplEx;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
-
-import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import com.qualcomm.robotcore.util.Range;
 import com.seattlesolvers.solverslib.command.Command;
 import com.seattlesolvers.solverslib.command.CommandBase;
 import com.seattlesolvers.solverslib.command.InstantCommand;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+import org.firstinspires.ftc.teamcode.Config.HardwareConfig;
 
-
-
+/**
+ * Intake/transfer rollers, blocker, flower/nectar servos, ball sensors, and jam recovery.
+ */
 @Config
 public class Intake extends SubsystemBase {
     public static double TOP_BALL_TRANSFER_DELAY_MS = 670;
     public static double TOP_BALL_INTAKE_TIMEOUT_MS = 2500;
 
-    // ---- jam detection (tune on FTC Dashboard) ----
+    public static double BLOCKER_BLOCKED_POS = 0.64;
+    public static double BLOCKER_OPEN_POS = 0.76;
+    public static double FLOWER_DOWN_POS = 0.99;
+    public static double FLOWER_UP_POS = 0.7;
+    public static double NECTAR_DOWN_POS = 0.3;
+    public static double NECTAR_UP_POS = 1.0;
+
+    /** Calibrated full-scale roller speed in encoder ticks/s; not a universal motor maximum. */
+    public static double MAX_ROLLER_TICKS_PER_SEC = 5900;
+
     /** Roller current that counts as a jam on a partially drained battery. */
     public static double JAM_CURRENT_AMPS = 8.75;
     /**
@@ -53,16 +60,15 @@ public class Intake extends SubsystemBase {
     /** Power applied to the intake roller during the recovery pulse (reverse = outtake). */
     public static double JAM_OUTAKE_POWER = -0.50;
     /**
-     * Transfer power during the recovery pulse. 0 leaves the transfer unpowered; positive values
-     * (try 0.6) keep feeding balls away from the roller while it unseats the jam.
+     * Transfer power during the recovery pulse. Zero is an active zero-velocity hold in encoder
+     * mode, not coasting; positive values (try 0.6) keep feeding balls away from the jammed roller.
      */
     public static double JAM_TRANSFER_POWER = 0.0;
-    /** `ledtransfer` servo position for purple (REV Blinkin VIOLET pattern). */
+    /** Servo position for the REV Blinkin VIOLET pattern on ledtransfer. */
     public static double JAM_LED_PURPLE_POS = 0.7275;
     /** How long the LEDs stay purple each time a jam is detected. */
     public static double JAM_LED_FLASH_MS = 150;
 
-    // ---- transfer() power (tune on FTC Dashboard) ----
     /**
      * Pack voltage above which {@link #transfer()} backs the transfer motor power off. A fresh pack
      * spins the roller harder at the same power, so it gets slightly less than a drained one.
@@ -73,54 +79,58 @@ public class Intake extends SubsystemBase {
     /** Transfer motor power used by {@link #transfer()} below {@link #TRANSFER_VOLTS_THRESHOLD}. */
     public static double TRANSFER_POWER_LOW_VOLTS = 1.0;
 
-    private DcMotorEx intake1;
-    private DcMotorEx intake2;
-    private Servo blocker;
-    private Servo dropdown, nectar;
-    private DigitalChannel topball, bottomball;
-    private Servo transferled;
-    private VoltageSensor voltageSensor;
+    private final DcMotorEx intakeMotor;
+    private final DcMotorEx transferMotor;
+    private final Servo blocker;
+    private final Servo dropdown;
+    private final Servo nectar;
+    private final DigitalChannel topball;
+    private final DigitalChannel bottomball;
+    private final Servo transferled;
+    private final VoltageSensor voltageSensor;
 
-    AnalogInput rball;
-    AnalogInput lball;
+    private double reqIntakePower;
+    private double reqTransferPower;
+    private double reqBlockPos = BLOCKER_BLOCKED_POS;
 
-    private static final double MAX_VOLTS = 3.3;
-    private static final double MAX_DISTANCE_MM = 1000.0;
-
-    public double DOWN = 0.64; //STOP
-    public double UP = 0.76; //shoot!!!
-
-    // Jam detection state. reqBlockPos follows DOWN/UP, so it comes after them.
-    private double reqIntakePower, reqTransferPower, reqBlockPos = DOWN;
-    private double intakeAmps, armAfterMs, batteryVoltage, jamCurrentAmps = JAM_CURRENT_AMPS;
-    private boolean intaking, unjamming, ledFlashing;
+    private double intakeAmps;
+    private double armAfterMs;
+    private double batteryVoltage;
+    private double jamCurrentAmps = JAM_CURRENT_AMPS;
+    private boolean intaking;
+    private boolean unjamming;
+    private boolean ledFlashing;
     private int jamHits;
-    private final ElapsedTime jamTimer = new ElapsedTime(), ampPollTimer = new ElapsedTime(),
-            ledFlashTimer = new ElapsedTime();
+    private final ElapsedTime jamTimer = new ElapsedTime();
+    private final ElapsedTime ampPollTimer = new ElapsedTime();
+    private final ElapsedTime ledFlashTimer = new ElapsedTime();
 
-    public Intake(HardwareMap hardwareMap){
-        intake1 = hardwareMap.get(DcMotorEx.class, "transfer");
-        intake2 = hardwareMap.get(DcMotorEx.class, "intake");
-        intake1.setDirection(DcMotor.Direction.REVERSE);
-        intake2.setDirection(DcMotor.Direction.FORWARD);
-        blocker = hardwareMap.servo.get("stopper");
-        dropdown = hardwareMap.servo.get("flower");
-        nectar = hardwareMap.servo.get("nectar");////
-        this.transferled = hardwareMap.get(ServoImplEx.class, "ledtransfer");
+    public Intake(HardwareMap hardwareMap) {
+        transferMotor = hardwareMap.get(DcMotorEx.class, HardwareConfig.TRANSFER_NAME);
+        intakeMotor = hardwareMap.get(DcMotorEx.class, HardwareConfig.INTAKE_NAME);
+        transferMotor.setDirection(HardwareConfig.TRANSFER_DIRECTION);
+        intakeMotor.setDirection(HardwareConfig.INTAKE_DIRECTION);
+        for (DcMotorEx motor : new DcMotorEx[]{intakeMotor, transferMotor}) {
+            motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+            motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        }
 
-        this.topball = hardwareMap.get(DigitalChannel.class, "topball");
-        this.topball.setMode(DigitalChannel.Mode.INPUT);
+        blocker = hardwareMap.servo.get(HardwareConfig.STOPPER_NAME);
+        dropdown = hardwareMap.servo.get(HardwareConfig.FLOWER_NAME);
+        nectar = hardwareMap.servo.get(HardwareConfig.NECTAR_NAME);
+        transferled = hardwareMap.servo.get(HardwareConfig.LED_TRANSFER_NAME);
 
-        this.bottomball = hardwareMap.get(DigitalChannel.class, "botball");///
-        this.bottomball.setMode(DigitalChannel.Mode.INPUT);
-//        this.rball = hardwareMap.get(AnalogInput.class, "rball");
-//        this.lball = hardwareMap.get(AnalogInput.class, "lball");
+        topball = hardwareMap.get(DigitalChannel.class, HardwareConfig.TOP_BALL_NAME);
+        topball.setMode(DigitalChannel.Mode.INPUT);
+        bottomball = hardwareMap.get(DigitalChannel.class, HardwareConfig.BOTTOM_BALL_NAME);
+        bottomball.setMode(DigitalChannel.Mode.INPUT);
 
-        // The Control Hub / expansion hub exposes a battery voltage sensor here.
-        for (VoltageSensor sensor : hardwareMap.voltageSensor) {
-            this.voltageSensor = sensor;
+        VoltageSensor sensor = null;
+        for (VoltageSensor candidate : hardwareMap.voltageSensor) {
+            sensor = candidate;
             break;
         }
+        voltageSensor = sensor;
     }
 
     /** Battery pack voltage, or 0 if no voltage sensor is configured. */
@@ -144,11 +154,8 @@ public class Intake extends SubsystemBase {
     }
 
     /**
-     * Transfer motor power for {@link #transfer()}, picked from the battery voltage: slightly backed
-     * off on a fresh pack, full power on a drained one. Uses the voltage latched when the current
-     * intake session started so load sag cannot flip the power mid-transfer, and reads the pack
-     * directly when no session is active. Falls back to full power when no voltage sensor is
-     * available.
+     * Uses the latched intake-session voltage, or the live pack voltage when idle, to pick transfer
+     * power. Falls back to full power when no voltage sensor is available.
      */
     private double transferMotorPower() {
         double volts = intaking ? batteryVoltage : readBatteryVoltage();
@@ -157,88 +164,90 @@ public class Intake extends SubsystemBase {
         }
         return volts >= TRANSFER_VOLTS_THRESHOLD ? TRANSFER_POWER_HIGH_VOLTS : TRANSFER_POWER_LOW_VOLTS;
     }
-    
 
-    public double analogvoltage(double voltinput){
-        // Convert voltage to distance in millimeters (linear mapping)
-        double distanceMM = (voltinput / MAX_VOLTS) * MAX_DISTANCE_MM;
-        return distanceMM;
-    }
-
-//    public boolean lballdetected(){
-//        if (analogvoltage(lball.getVoltage())<=80){
-//            return true;
-//        }
-//        return false;
-//    }
-//    public boolean rballdetected(){
-//        if (analogvoltage(rball.getVoltage())<=60){
-//            return true;
-//        }
-//        return false;
-//    }
-
-    public boolean topballnotdetected(){
+    public boolean isTopBallDetected() {
         return topball.getState();
     }
 
-
-
-    public void settransferledposition(double position) {
-        transferled.setPosition(position);
-    }
-    public void led2ballsdetected() {
-        transferled.setPosition(0.338);
+    public boolean isBottomBallDetected() {
+        return bottomball.getState();
     }
 
-    public void led4ballsdetected() {
-        transferled.setPosition(0.5);
-    }
-    public void noballsdetected() {
-        transferled.setPosition(0.285);
+    /** True when both ball sensors see a ball, i.e. the robot is full (4 balls). */
+    public boolean hasFourBalls() {
+        return isTopBallDetected() && isBottomBallDetected();
     }
 
-    /** Updates the transfer LED from the top-ball sensor state. */
+    public void setTransferLedPosition(double position) {
+        if (Double.isFinite(position)) {
+            transferled.setPosition(Range.clip(position, 0.0, 1.0));
+        }
+    }
+
+    public Command setTransferLedPositionCommand(double position) {
+        return new InstantCommand(() -> setTransferLedPosition(position), this);
+    }
+
+    private void led2ballsdetected() {
+        setTransferLedPosition(0.338);
+    }
+
+    private void led4ballsdetected() {
+        setTransferLedPosition(0.5);
+    }
+
+    private void noballsdetected() {
+        setTransferLedPosition(0.285);
+    }
+
+    public Command updateBallDetectionLedCommand() {
+        return new InstantCommand(this::updateBallDetectionLed, this);
+    }
+
     public void updateBallDetectionLed() {
         if (ledFlashing) {
             if (ledFlashTimer.milliseconds() < JAM_LED_FLASH_MS) {
-                return; // hold purple until the flash finishes
+                return; // Hold purple until the flash finishes.
             }
             ledFlashing = false;
         }
-        if(topball.getState() && bottomball.getState()) {
+        if (hasFourBalls()) {
             led4ballsdetected();
-        }   else if (topball.getState()){
+        } else if (isTopBallDetected()) {
             led2ballsdetected();
-
         } else {
             noballsdetected();
         }
     }
 
-    /** Flashes the transfer LED purple once to signal a detected jam. */
     private void flashJamLed() {
         ledFlashing = true;
         ledFlashTimer.reset();
-        transferled.setPosition(JAM_LED_PURPLE_POS);
+        setTransferLedPosition(JAM_LED_PURPLE_POS);
     }
 
-    public void set(double powerintake, double powertransfer) {
-        set(powerintake, powertransfer, DOWN);
+    public void set(double intakePower, double transferPower) {
+        set(intakePower, transferPower, BLOCKER_BLOCKED_POS);
     }
 
-    /** Sets both the intake and transfer motors to the same power. */
+    public Command setCommand(double intakePower, double transferPower) {
+        return new InstantCommand(() -> set(intakePower, transferPower), this);
+    }
 
+    public Command setCommand(double intakePower, double transferPower, double blockerPosition) {
+        return new InstantCommand(() -> set(intakePower, transferPower, blockerPosition), this);
+    }
 
-    public void set(double powerintake, double powertransfer, double pos) {
-        reqIntakePower = powerintake;
-        reqTransferPower = powertransfer;
-        reqBlockPos = pos; //whatever blocker position is to Allow balls
+    public void set(double intakePower, double transferPower, double blockerPosition) {
+        reqIntakePower = intakePower;
+        reqTransferPower = transferPower;
+        reqBlockPos = clampServo(blockerPosition, BLOCKER_BLOCKED_POS);
 
-        boolean nowIntaking = powerintake > 0;
+        boolean nowIntaking = intakePower > 0;
         if (nowIntaking && !intaking) {
             // Fresh intake: restart the arming delay so inrush is not a jam.
             jamTimer.reset();
+            ampPollTimer.reset();
             armAfterMs = JAM_ARM_DELAY_MS;
             jamHits = 0;
             // Latch the pack voltage at start so load sag cannot flip the threshold mid-intake.
@@ -259,18 +268,30 @@ public class Intake extends SubsystemBase {
     /** Writes the requested powers, unless a jam recovery pulse is active. */
     private void applyOutputs() {
         if (unjamming) {
-            intake2.setVelocity(JAM_OUTAKE_POWER * 5900);
-            intake1.setVelocity(JAM_TRANSFER_POWER * 5900);
+            writeRoller(intakeMotor, JAM_OUTAKE_POWER);
+            writeRoller(transferMotor, JAM_TRANSFER_POWER);
         } else {
-            intake2.setVelocity(reqIntakePower * 5900);
-            intake1.setVelocity(reqTransferPower * 5900);
+            writeRoller(intakeMotor, reqIntakePower);
+            writeRoller(transferMotor, reqTransferPower);
         }
         blocker.setPosition(reqBlockPos);
     }
 
+    private void writeRoller(DcMotorEx motor, double powerFraction) {
+        double fraction = Double.isFinite(powerFraction) ? Range.clip(powerFraction, -1.0, 1.0) : 0.0;
+        motor.setVelocity(fraction * MAX_ROLLER_TICKS_PER_SEC);
+    }
+
+    private static double clampServo(double position, double fallback) {
+        if (!Double.isFinite(position)) {
+            return fallback;
+        }
+        return Range.clip(position, 0.0, 1.0);
+    }
+
     /**
-     * Jam detection state machine. Called from {@link #periodic()} (auto, via Robot.periodic) and
-     * from {@link #set(double, double, double)} (teleop, every loop), so it needs no scheduler.
+     * Jam detection state machine. Called from {@link #update()} (auto, via Robot.periodic) and
+     * from {@link #set(double, double, double)} (teleop, every loop).
      */
     private void updateJam() {
         if (!intaking) {
@@ -282,7 +303,7 @@ public class Intake extends SubsystemBase {
                 jamHits = 0;
                 jamTimer.reset();
                 armAfterMs = JAM_COOLDOWN_MS;
-                applyOutputs(); // restore the requested powers ("intake again")
+                applyOutputs(); // Restore the requested powers after recovery.
             }
             return;
         }
@@ -293,21 +314,33 @@ public class Intake extends SubsystemBase {
             return;
         }
         ampPollTimer.reset();
-        intakeAmps = intake2.getCurrent(CurrentUnit.AMPS);
+        intakeAmps = intakeMotor.getCurrent(CurrentUnit.AMPS);
         jamHits = intakeAmps >= jamCurrentAmps ? jamHits + 1 : 0;
         if (jamHits >= JAM_CONFIRM_POLLS) {
             jamHits = 0;
             unjamming = true;
             jamTimer.reset();
             flashJamLed();
-            applyOutputs(); // reverse immediately, do not wait for the next loop
+            applyOutputs(); // Reverse immediately instead of waiting for the next loop.
         }
     }
 
-    /** Auto path: Robot.periodic() calls this every loop. */
-    @Override
-    public void periodic() {
+    /** Auto path: Robot.periodic() calls this every loop. Not driven by the scheduler. */
+    public void update() {
         updateJam();
+    }
+
+    public Command updateCommand() {
+        return new InstantCommand(this::update, this);
+    }
+
+    /** Stops the rollers and leaves the blocker where it was last requested. */
+    public void stop() {
+        set(0, 0, reqBlockPos);
+    }
+
+    public Command stopCommand() {
+        return new InstantCommand(this::stop, this);
     }
 
     public double getIntakeAmps() {
@@ -328,57 +361,69 @@ public class Intake extends SubsystemBase {
         return unjamming;
     }
 
-    public void setdroppos(double pos) {
-        dropdown.setPosition(pos);
+    public void setFlowerPosition(double pos) {
+        if (Double.isFinite(pos)) {
+            dropdown.setPosition(Range.clip(pos, 0.0, 1.0));
+        }
+    }
 
+    public Command setFlowerPositionCommand(double pos) {
+        return new InstantCommand(() -> setFlowerPosition(pos), this);
+    }
 
+    public double getFlowerPosition() {
+        return dropdown.getPosition();
     }
 
     public void setNectarPosition(double position) {
-        nectar.setPosition(Range.clip(position, 0.0, 1.0));
+        if (Double.isFinite(position)) {
+            nectar.setPosition(Range.clip(position, 0.0, 1.0));
+        }
+    }
+
+    public Command setNectarPositionCommand(double position) {
+        return new InstantCommand(() -> setNectarPosition(position), this);
     }
 
     public double getNectarPosition() {
         return nectar.getPosition();
     }
 
-    public void setblockpos(double pos) {
-        reqBlockPos = pos;
-        blocker.setPosition(pos);
-
-
+    public void setBlockerPosition(double pos) {
+        reqBlockPos = clampServo(pos, reqBlockPos);
+        blocker.setPosition(reqBlockPos);
     }
 
-    public void setnectarup() {
-        nectar.setPosition(1.0);
-    }
-    public void setnectardown() {
-        nectar.setPosition(0.3);
+    public Command setBlockerPositionCommand(double pos) {
+        return new InstantCommand(() -> setBlockerPosition(pos), this);
     }
 
-
-
-    public DigitalChannel topball() {
-        return topball;
+    public double getBlockerPosition() {
+        return reqBlockPos;
     }
 
-    /** True when both ball sensors see a ball, i.e. the robot is full (4 balls). */
-    public boolean hasFourBalls() {
-        return topball.getState() && bottomball.getState();
+    public void flowerDown() {
+        setFlowerPosition(FLOWER_DOWN_POS);
     }
 
-    public Servo getstopper() {
-        return blocker;
+    public void flowerUp() {
+        setFlowerPosition(FLOWER_UP_POS);
     }
 
-    public Servo getDropdown() {
-        return dropdown;
+    public void nectarDown() {
+        setNectarPosition(NECTAR_DOWN_POS);
     }
 
-    public Servo getnectar() {
-        return nectar;
+    public void nectarUp() {
+        setNectarPosition(NECTAR_UP_POS);
     }
-    public Command transfer(){ return new InstantCommand(() -> set(1, transferMotorPower(), UP), this);
+
+    public void transfer() {
+        set(1, transferMotorPower(), BLOCKER_OPEN_POS);
+    }
+
+    public Command transferCommand() {
+        return new InstantCommand(this::transfer, this);
     }
 
     /**
@@ -392,26 +437,30 @@ public class Intake extends SubsystemBase {
             private final ElapsedTime triggeredTimer = new ElapsedTime();
             private final ElapsedTime intakeTimer = new ElapsedTime();
             private boolean topBallTriggered;
+
             {
                 addRequirements(Intake.this);
             }
+
             @Override
             public void initialize() {
                 intakeTimer.reset();
-                topBallTriggered = topball.getState();
+                topBallTriggered = isTopBallDetected();
                 if (topBallTriggered) {
                     triggeredTimer.reset();
                 }
-                set(1,1, DOWN);
+                set(1, 1, BLOCKER_BLOCKED_POS);
             }
+
             @Override
             public void execute() {
-                set(1, 1, DOWN);
-                if (!topBallTriggered && topball.getState()) {
+                set(1, 1, BLOCKER_BLOCKED_POS);
+                if (!topBallTriggered && isTopBallDetected()) {
                     topBallTriggered = true;
                     triggeredTimer.reset();
                 }
             }
+
             @Override
             public boolean isFinished() {
                 boolean postTriggerDelayElapsed = topBallTriggered
@@ -420,6 +469,7 @@ public class Intake extends SubsystemBase {
                         && intakeTimer.milliseconds() >= TOP_BALL_INTAKE_TIMEOUT_MS;
                 return postTriggerDelayElapsed || intakeTimedOut;
             }
+
             @Override
             public void end(boolean interrupted) {
                 if (interrupted) {
@@ -428,29 +478,54 @@ public class Intake extends SubsystemBase {
                     set(1, 0);
                 }
             }
-
         };
     }
 
-    public Command intake(){ return new InstantCommand(() -> set(1, 0.5, DOWN), this);
+    public void intake() {
+        set(1, 0.5, BLOCKER_BLOCKED_POS);
     }
 
-    public Command idle() { return new InstantCommand(() -> set(0,0,UP), this);
+    public Command intakeCommand() {
+        return new InstantCommand(this::intake, this);
     }
 
-    public Command flowerdown() { return new InstantCommand(() -> setdroppos(0.99), this);}
-
-    public Command flowerup() { return new InstantCommand(() -> setdroppos(0.7), this);}
-
-    public Command blockerOn() { return new InstantCommand(() -> setblockpos(DOWN), this);} // dont allow pass
-
-    public Command blockerOff() { return new InstantCommand(() -> setblockpos(UP), this);} // allow pass
-
-    public Command nectardown() { return new InstantCommand(() -> getnectar().setPosition(0.3), this);
-    }
-    public Command nectarup() { return new InstantCommand(() -> getnectar().setPosition(1.0), this);
+    public void idle() {
+        set(0, 0, BLOCKER_OPEN_POS);
     }
 
+    public Command idleCommand() {
+        return new InstantCommand(this::idle, this);
+    }
 
+    public Command flowerDownCommand() {
+        return new InstantCommand(this::flowerDown, this);
+    }
+
+    public Command flowerUpCommand() {
+        return new InstantCommand(this::flowerUp, this);
+    }
+
+    public void blockerOn() {
+        setBlockerPosition(BLOCKER_BLOCKED_POS);
+    }
+
+    public void blockerOff() {
+        setBlockerPosition(BLOCKER_OPEN_POS);
+    }
+
+    public Command blockerOnCommand() {
+        return new InstantCommand(this::blockerOn, this);
+    }
+
+    public Command blockerOffCommand() {
+        return new InstantCommand(this::blockerOff, this);
+    }
+
+    public Command nectarDownCommand() {
+        return new InstantCommand(this::nectarDown, this);
+    }
+
+    public Command nectarUpCommand() {
+        return new InstantCommand(this::nectarUp, this);
+    }
 }
-

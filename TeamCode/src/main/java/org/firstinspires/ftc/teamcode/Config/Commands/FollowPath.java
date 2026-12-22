@@ -24,12 +24,6 @@ public class FollowPath extends CommandBase {
         setCompletionThreshold(tConstraint);
     }
 
-//    public FollowPath(Robot r, PathChain pathChain, double maxPower) {
-//        this.follower = r.f;
-//        this.path = pathChain;
-//        this.maxPower = maxPower;
-//    }
-
     public FollowPath(Robot r, Path pathChain, boolean holdEnd) {
         this.follower = r.f;
         this.path = pathChain;
@@ -44,34 +38,25 @@ public class FollowPath extends CommandBase {
     }
 
     /**
-     * Decides whether or not to make the robot maintain its position once the path ends.
      * When enabled, a path cut short by {@link #setCompletionThreshold(double)} finishes the
      * remaining fraction under the follower's HOLD controller, and an interrupted path brakes
      * in place.
      *
-     * @param holdEnd If the robot should maintain its ending position
-     * @return This command for compatibility in command groups
+     * @return this command for command groups
      */
     public FollowPath setHoldEnd(boolean holdEnd) {
         this.holdEnd = holdEnd;
         return this;
     }
 
-    /**
-     * Sets the follower's maximum power
-     * @param power Between 0 and 1
-     * @return This command for compatibility in command groups
-     */
     public FollowPath setMaxPower(double power) {
         this.maxPower = power;
         return this;
     }
 
     /**
-     * Sets the T-value at which the follower will consider the path complete.
-     *
-     * @param t Between 0 and 1
-     * @return This command for compatibility in command groups
+     * @param t completion threshold between 0 and 1
+     * @return this command for command groups
      */
     public FollowPath setCompletionThreshold(double t) {
         this.completionThreshold = t;
@@ -82,7 +67,6 @@ public class FollowPath extends CommandBase {
 
     @Override
     public void initialize() {
-       // follower.(this.maxPower);
         follower.follow(path);
 
 
@@ -101,15 +85,11 @@ public class FollowPath extends CommandBase {
             return;
         }
         if (interrupted) {
-            // Cancelled before the path finished (opmode stop, deadline group): brake where we
-            // are instead of letting Pedro coast on to the endpoint unattended.
+            // Stop where we are instead of coasting to the endpoint unattended.
             follower.hold(follower.pose());
         } else if (!follower.atParametricEnd()) {
-            // isFinished() releases at a threshold below 1 (0.97 by default), so the final
-            // fraction of the path was never driven. Close it under HOLD so the robot actually
-            // reaches - and stays at - the endpoint instead of rolling into the next command.
+            // isFinished() releases below 1, so close the remaining fraction under HOLD.
             follower.hold(path.endPose(), true);
         }
-        // Otherwise the path ran to completion and Pedro is already holding the endpoint.
     }
 }

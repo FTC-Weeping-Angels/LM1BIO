@@ -1,6 +1,4 @@
 package org.firstinspires.ftc.teamcode.Config;
-import android.util.Pair;
-
 import com.pedropathing.follower.Follower;
 
 import com.pedropathing.math.Pose;
@@ -12,8 +10,9 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Intake;
-import org.firstinspires.ftc.teamcode.Config.Subsystems.shootersauce;
+import org.firstinspires.ftc.teamcode.Config.Subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
+import org.firstinspires.ftc.teamcode.Control.LookUpTable;
 import org.firstinspires.ftc.teamcode.Util.Alliance;
 import org.firstinspires.ftc.teamcode.Util.FieldTags;
 import org.firstinspires.ftc.teamcode.Util.RayCasting;
@@ -26,9 +25,8 @@ import java.util.List;
 public class Robot {
 
     public final Follower f;
-    //
     private final LynxModule hub;
-    public final shootersauce s;
+    public final Shooter s;
     public final Intake i;
     public final Turret t;
     /**
@@ -55,7 +53,7 @@ public class Robot {
         this.a = a;
 
         f = Constants.create(h);
-        s = new shootersauce(h);
+        s = new Shooter(h);
         i = new Intake(h);
         t = new Turret(h, false);
 
@@ -77,10 +75,8 @@ public class Robot {
      * Autos get one from {@link #rayCast}; TeleOp modes can call this directly since they do not
      * build a Robot.
      *
-     * <p>Tie-break, so callers never have to derive it from the geometry: a pose exactly on the
-     * midline reports {@link FieldTags#BLUE_GARDEN} (the even-odd test includes the upper
-     * polygon's vertical edges at that Y), which is the same side the {@code y >= midline} rule
-     * used to put on the HP hive.
+     * <p>A pose exactly on the midline reports {@link FieldTags#BLUE_GARDEN} because the upper
+     * polygon includes its vertical edges at that Y, matching the {@code y >= midline} HP-hive rule.
      */
     public static RayCasting createFieldHalves() {
         List<RayCasting.Polygon> zones = Arrays.asList(
@@ -113,9 +109,9 @@ public class Robot {
     }
 
     /**
-     * AprilTags the Limelight is allowed to count from the current pose and alliance: the four-tag
-     * cluster under the CELL the camera can see (see {@link FieldTags#forZone}). Feed it straight
-     * into {@code localizer.getTagCount(r.allowedTagIds())}.
+     * AprilTags the Limelight may count from the current pose and alliance: the four-tag cluster
+     * under the visible CELL (see {@link FieldTags#forZone}). Pass it to
+     * {@code localizer.isTipped(snapshot, r.allowedTagIds())} or tag-count checks.
      */
     public int[] allowedTagIds() {
         return FieldTags.forZone(rayCast.getFirstZoneId(), a);
@@ -130,20 +126,25 @@ public class Robot {
         }
         f.update();
         rayCast.update(f.pose().x(), f.pose().y());
-        i.periodic();
+        i.update();
         i.updateBallDetectionLed();
-        t.setPose(new Pair<>(f.pose().x(), f.pose().y()), Math.toDegrees(f.pose().heading()));
+        t.setTargetingHpHive(isHpHalf());
+        t.setPose(f.pose().x(), f.pose().y(), Math.toDegrees(f.pose().heading()));
         t.update();
+        double shooterDistance = t.distanceToGoal(f.pose().x(), f.pose().y());
+        s.setTargetVelocity(LookUpTable.getRPM(shooterDistance));
         if (updateShooter) {
-            s.periodic();
+            s.update();
         }
 
 
     }
 
-    public void stop() {endPose = f.pose(); }
-
-    // ---- telemetry ----
+    public void stop() {
+        endPose = f.pose();
+        s.stop();
+        i.stop();
+    }
 
     /**
      * Restarts the auto match timer. Only needed if an opmode calls {@link #autoTelemetry} before
@@ -193,7 +194,7 @@ public class Robot {
         return autoTimerPaused ? autoTimerPausedSeconds : autoTimerOffsetSeconds + autoTimer.seconds();
     }
 
-    /** Standard auto telemetry. */
+    /** Adds the standard auto telemetry fields and anchors the timer on first use. */
     public void autoTelemetry(Telemetry tel, String pathName) {
         if (!autoTimerStarted) {
             resetAutoTimer();
@@ -209,37 +210,32 @@ public class Robot {
         tel.addData("zone(s)", rayCast.isInside() ? rayCast.getZoneIds().toString() : "none");
         tel.addData("tags allowed", Arrays.toString(allowedTagIds()));
         tel.addData("path finished", "%.1f%%", f.parametricCompletion() * 100.0);
-        // Measured drivetrain speed: let the WaitForStop gate in the autos be verified on video.
+        // Show measured drivetrain speed so the WaitForStop gate can be checked on video.
         tel.addData("speed (in/s, rad/s)", "%.2f, %.3f",
                 f.velocity().toVector2D().magnitude(), Math.abs(f.velocity().omega));
     }
 
-    /** Standard tele telemetry (static: tele does not build a Robot). */
+    /** Adds the standard TeleOp telemetry; static because TeleOp does not build a Robot. */
     public static void teleTelemetry(Telemetry tel, double x, double y, double heading,
                                      boolean turretOn, double aimOffsetDeg, double velOffset) {
         tel.addData("x:", x);
         tel.addData("y:", y);
         tel.addData("heading:", heading);
-        tel.addData("turret", turretOn ? "ON" : "OFF (target 0 deg)");
+        tel.addData("turret", turretOn ? "ON" : "OFF");
         tel.addData("turret aim offset (G2 bumpers)", "%.1f deg", aimOffsetDeg);
         tel.addData("shooter velocity offset (G2 dpad up/down)", "%+.0f ticks/s", velOffset);
     }
 
-    // ---- debug ----
-
     public void setDebug(boolean set) { debug = set; }
 
     /** Adds debug lines if debug is on. Caller does telemetry.update(). */
-    public void debug(Telemetry telemetry) { debug(telemetry, s); }
-
-    /** Same, for opmodes that run their own shootersauce. */
-    public void debug(Telemetry telemetry, shootersauce shooter) {
-        if (debug) addDebug(telemetry, loopMs, t.distanceToGoal(f.pose().x(), f.pose().y()), shooter, t, i);
+    public void debug(Telemetry telemetry) {
+        if (debug) addDebug(telemetry, loopMs, t.distanceToGoal(f.pose().x(), f.pose().y()), s, t, i);
     }
 
     /** Debug lines for any set of subsystems (also used by opmodes that don't build a Robot). */
     public static void addDebug(Telemetry tel, double loopMs, double distanceIn,
-                                shootersauce sh, Turret tu, Intake in) {
+                                Shooter sh, Turret tu, Intake in) {
         tel.addLine("Time Control:");
         tel.addData("Loop Time (ms): ", loopMs);
         tel.addLine();
@@ -247,29 +243,30 @@ public class Robot {
         tel.addLine("Shooter:");
         tel.addData("Distance to goal (in): ", distanceIn);
         tel.addData("Target (ticks/s): ", sh.getTargetVelocity());
-        tel.addData("Bottom measured: ", sh.getbottomshooter().getVelocity());
-        tel.addData("Front measured: ", sh.getfrontshooter().getVelocity());
-        tel.addData("Bottom power: ", sh.getbottomshooter().getPower());
-        tel.addData("Front power: ", sh.getfrontshooter().getPower());
-        tel.addData("Hood position: ", sh.gethood().getPosition());
-        tel.addData("PID P/I: ", "%.6f / %.6f", shootersauce.P, shootersauce.I);
-        tel.addData("FF kV/kS: ", "%.6f / %.6f", shootersauce.kV, shootersauce.kS);
+        tel.addData("Bottom measured: ", sh.getBottomVelocity());
+        tel.addData("Front measured: ", sh.getFrontVelocity());
+        tel.addData("Bottom power: ", sh.getBottomPower());
+        tel.addData("Front power: ", sh.getFrontPower());
+        tel.addData("Hood position: ", sh.getHoodPosition());
+        tel.addData("Voltage comp: ", "%.3f", sh.getVoltageCompensation());
+        tel.addData("PID P/I/D: ", "%.6f / %.6f / %.6f", Shooter.P, Shooter.I, Shooter.D);
+        tel.addData("FF kV/kS: ", "%.6f / %.6f", Shooter.kV, Shooter.kS);
         tel.addLine();
 
         tel.addLine("Turret:");
         tel.addData("Target hive: ", tu.getTargetName());
         tel.addData("Target angle (deg): ", tu.getTargetAngle());
-        tel.addData("Calculated angle (deg): ", tu.getCalculatedAngleByPosition());
+        tel.addData("Commanded angle (deg): ", tu.getCommandedAngleDeg());
         tel.addData("Servo position: ", tu.getServoPosition());
         tel.addData("Aim offset (deg): ", tu.getAimOffsetDeg());
         tel.addData("Wrapping: ", tu.isWrapping());
         tel.addLine();
 
         tel.addLine("Intake:");
-        tel.addData("Flower position: ", in.getDropdown().getPosition());
+        tel.addData("Flower position: ", in.getFlowerPosition());
         tel.addData("Nectar position: ", in.getNectarPosition());
-        tel.addData("Blocker position: ", in.getstopper().getPosition());
-        tel.addData("Top ball sensor: ", in.topball().getState());
+        tel.addData("Blocker position: ", in.getBlockerPosition());
+        tel.addData("Top ball sensor: ", in.isTopBallDetected());
         tel.addData("Intake current (A): ", "%.2f", in.getIntakeAmps());
         tel.addData("Unjamming: ", in.isUnjamming());
         tel.addLine();

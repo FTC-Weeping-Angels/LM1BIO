@@ -1,79 +1,99 @@
-
 package org.firstinspires.ftc.teamcode.Config.Subsystems;
 
-import static java.lang.Math.PI;
-
-import android.util.Pair;
-
 import com.acmerobotics.dashboard.config.Config;
-import com.qualcomm.hardware.limelightvision.Limelight3A;
-import com.qualcomm.robotcore.hardware.AnalogInput;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 import com.seattlesolvers.solverslib.command.Command;
 import com.seattlesolvers.solverslib.command.InstantCommand;
+import com.seattlesolvers.solverslib.command.RunCommand;
 import com.seattlesolvers.solverslib.command.SubsystemBase;
 
+import org.firstinspires.ftc.teamcode.Config.HardwareConfig;
 import org.firstinspires.ftc.teamcode.Control.LookUpTable;
 import org.firstinspires.ftc.teamcode.Util.RobotConstants;
 
+/**
+ * Inputs are Pedro-frame inches/degrees (CCW positive from +X). The servo boundary converts a
+ * turret angle into a clamped, wrapped servo position and applies slew limiting. The angle sign
+ * matches the calibration convention; verify aim direction on the robot before changing it.
+ */
 @Config
 public class Turret extends SubsystemBase {
     public static double MANUAL_TARGET_ANGLE_DEG = 0;
 
-    private Servo s1, s2;
-
-    Mode mode = Mode.fixed;
-    LookUpTable timeDistthing = new LookUpTable();
-
-    //TODO: Add turret offsets for driver 2 to update in tele
-
-    public static double p = 0.023, maxDelta;
-    /** Maximum commanded servo-position change per second (normalized 0.0–1.0 servo units). */
+    /** Maximum commanded servo-position change per second (normalized 0.0-1.0 servo units). */
     public static double MAX_SERVO_RATE_UNITS_PER_SECOND = 1.45;
     /** Servo position jump used to recognize a command crossing the turret's wrap boundary. */
     public static double TURRET_WRAP_POSITION_JUMP_THRESHOLD = 0.8;
+    /** Nominal calibration slope used to express defaults in degrees. */
+    public static double NOMINAL_UNITS_PER_DEGREE = 1.0 / 368.0;
 
-    // ==== TURRET CALIBRATION (paste from TurretAutoCalibrate) ====
+    // Calibration values pasted from TurretAutoCalibrate.
     public static double TURRET_ZERO_POS = 0.5;
-    public static double SERVO_UNITS_PER_DEGREE = 1.0 / 368.0;
+    public static double SERVO_UNITS_PER_DEGREE = NOMINAL_UNITS_PER_DEGREE;
     public static double SAFE_MIN_POS = 0.5 - 170.7 / 368.0;
     public static double SAFE_MAX_POS = 0.5 + 180.0 / 368.0;
-    // ==== END TURRET CALIBRATION ====
 
-    private final ElapsedTime servoRateTimer = new ElapsedTime();
-
-    // Keep the existing target selector and aiming math; source both goals from constants.
-    private Pair<Double, Double> hpHiveGoal = new Pair<>(
-            RobotConstants.HP_HIVE_X, RobotConstants.HP_HIVE_Y);
-    private Pair<Double, Double> gardenHiveGoal = new Pair<>(
-            RobotConstants.GARDEN_HIVE_X, RobotConstants.GARDEN_HIVE_Y);
-    private Pair<Double, Double> pose;
-    private double headingDeg = 0, targetDeg = 0, odoTarget = 0, turretAngle = 0, error = 0, trueTarget = 0, ltd = 0;
+    /** Relation between the calibrated zero and robot-forward aiming. */
+    private static final double TRACKED_FORWARD_OFFSET_DEG = 180.0;
+    private static final double SERVO_CACHE_TOLERANCE = 0.001; // ~0.32 deg
 
     public enum Mode {
         fixed,
         odo,
-        sotm,
-        limelight
+        sotm
     }
 
-    // Aim-point shift added to the Pedro hive target (inches, field frame) - not a robot-relative turret offset.
-    private double xOffset = 0, yOffset = 0;
-    private double aimOffsetDeg = 0;
+    private final Servo s1;
+    private final Servo s2;
+    private final ElapsedTime servoRateTimer = new ElapsedTime();
 
-    // SOTM velocity inputs (Pedro field-centric inches/second).
-    private double velocityX = 0, velocityY = 0;
-    private double flightTimeSec = 0;
+    private Mode mode = Mode.fixed;
+    private boolean targetingHpHive;
+
+    private boolean hasPose;
+    private double poseX;
+    private double poseY;
+    private double headingDeg;
+    private double targetDeg;
+    private double odoTarget;
+
+    private double xOffset;
+    private double yOffset;
+    private double aimOffsetDeg;
+    private double velocityX;
+    private double velocityY;
+    private double flightTimeSec;
+
+    private double cachedServoPos = Double.NaN;
+    private double previousTargetServoPos = Double.NaN;
+    private boolean wrapping;
+
+    public Turret(HardwareMap hardwareMap, boolean targetingHpHive) {
+        s1 = hardwareMap.servo.get(HardwareConfig.TURRET_SERVO_1_NAME);
+        s2 = hardwareMap.servo.get(HardwareConfig.TURRET_SERVO_2_NAME);
+        this.targetingHpHive = targetingHpHive;
+        cachedServoPos = s1.getPosition();
+        servoRateTimer.reset();
+    }
 
     public void setAimPointOffset(double xOffset, double yOffset) {
-        this.xOffset = xOffset; this.yOffset = yOffset;
+        this.xOffset = xOffset;
+        this.yOffset = yOffset;
+    }
+
+    public Command setAimPointOffsetCommand(double xOffset, double yOffset) {
+        return new InstantCommand(() -> setAimPointOffset(xOffset, yOffset), this);
     }
 
     public void adjustAimOffsetDeg(double deltaDeg) {
         aimOffsetDeg += deltaDeg;
+    }
+
+    public Command adjustAimOffsetDegCommand(double deltaDeg) {
+        return new InstantCommand(() -> adjustAimOffsetDeg(deltaDeg), this);
     }
 
     public double getAimOffsetDeg() {
@@ -81,24 +101,40 @@ public class Turret extends SubsystemBase {
     }
 
     public void setSotmVelocity(double velocityX, double velocityY) {
-        this.velocityX = velocityX; this.velocityY = velocityY;
+        this.velocityX = velocityX;
+        this.velocityY = velocityY;
     }
 
-    public void setSotmFlightTime(double hypotnuse) {
-        this.flightTimeSec = Math.max(0, timeDistthing.getTime(hypotnuse));
+    public Command setSotmVelocityCommand(double velocityX, double velocityY) {
+        return new InstantCommand(() -> setSotmVelocity(velocityX, velocityY), this);
+    }
+
+    public void setSotmFlightTime(double distanceIn) {
+        flightTimeSec = Math.max(0.0, LookUpTable.getTime(distanceIn));
+    }
+
+    public Command setSotmFlightTimeCommand(double distanceIn) {
+        return new InstantCommand(() -> setSotmFlightTime(distanceIn), this);
     }
 
     public double getSotmFlightTime() {
         return flightTimeSec;
     }
 
-    private boolean targetingHpHive = false;
     public void setTargetDegrees(double targetDegrees) {
         targetDeg = targetDegrees;
     }
 
+    public Command setTargetDegreesCommand(double targetDegrees) {
+        return new InstantCommand(() -> setTargetDegrees(targetDegrees), this);
+    }
+
     public void setTargetingHpHive(boolean targetingHpHive) {
         this.targetingHpHive = targetingHpHive;
+    }
+
+    public Command setTargetingHpHiveCommand(boolean targetingHpHive) {
+        return new InstantCommand(() -> setTargetingHpHive(targetingHpHive), this);
     }
 
     public boolean isTargetingHpHive() {
@@ -109,140 +145,90 @@ public class Turret extends SubsystemBase {
         return targetingHpHive ? "HP Hive" : "Garden Hive";
     }
 
-    public double getOffset() {
-        return offset;
-    }
-
     public double getServoPosition() {
         return cachedServoPos;
     }
 
-    public Turret(HardwareMap hardwareMap, boolean targetingHpHive) {
-        s1 = hardwareMap.servo.get("servo1");
-        s2 = hardwareMap.servo.get("servo2");
-
-        this.targetingHpHive = targetingHpHive;
-        cachedServoPos = s1.getPosition();
-        servoRateTimer.reset();
+    /** Inputs are Pedro-frame: x/y inches, headingDeg CCW from +X. */
+    public void setPose(double x, double y, double headingDeg) {
+        poseX = x;
+        poseY = y;
+        this.headingDeg = Math.signum(headingDeg) < 0 ? 360 + headingDeg : headingDeg;
+        hasPose = true;
     }
 
-    /**
-     * Inputs are Pedro-frame: pose = (x, y) inches, headingDeg = CCW from +X. HP/Garden targets
-     * (RobotConstants) are Pedro too, so no field conversion happens here. The field-bearing
-     * atan2(dy, dx) minus robot heading is a CCW-positive field-frame angle; the clockwise-positive
-     * mechanical sign is handled at the servo boundary (INVERT / setAngle).
-     */
-    public void setPose(Pair<Double, Double> pose, double headingDeg) {
-        this.pose = pose;
-        if (Math.signum(headingDeg) < 0) {
-            this.headingDeg = 360+headingDeg;
-        } else {
-            this.headingDeg = headingDeg;
-        }
-    }
-
-    public double offset = 0;
-    public double faroffset = 0 + offset;
-
-
-    public double closeoffset = 0 + offset;
-
-
-
-
-
-    public double secondaryoffsert = 3.3;
-
-    public void setOffset(double offset) {
-        this.offset = offset;
+    public Command setPoseCommand(double x, double y, double headingDeg) {
+        return new InstantCommand(() -> setPose(x, y, headingDeg), this);
     }
 
     public void update() {
-
         switch (mode) {
             case odo:
-                if (targetingHpHive) {
-                    odoTarget = Math.atan2(
-                            ((hpHiveGoal.second+yOffset) - pose.second), ((hpHiveGoal.first+xOffset) - pose.first)
-                    );
-                } else {
-                    odoTarget = Math.atan2(
-                            ((gardenHiveGoal.second+yOffset) - pose.second),((gardenHiveGoal.first+xOffset) - pose.first)
-                    );
+                if (!hasPose) {
+                    return;
                 }
-
-                targetDeg = Math.toDegrees(odoTarget)-headingDeg + 180;
+                odoTarget = Math.atan2(goalY() - poseY, goalX() - poseX);
+                targetDeg = Math.toDegrees(odoTarget) - headingDeg + TRACKED_FORWARD_OFFSET_DEG;
                 break;
+
             case sotm:
-                double goalX = targetingHpHive ? hpHiveGoal.first+xOffset : gardenHiveGoal.first+xOffset;
-                double goalY = targetingHpHive ? hpHiveGoal.second+yOffset : gardenHiveGoal.second+yOffset;
-                setSotmFlightTime(Math.hypot(goalY - pose.second, goalX - pose.first));
-                double predictedGoalX = goalX - velocityX*flightTimeSec;
-                double predictedGoalY = goalY - velocityY*flightTimeSec;
-                odoTarget = Math.atan2(predictedGoalY-pose.second, predictedGoalX-pose.first);
-                targetDeg = Math.toDegrees(odoTarget)-headingDeg + 180;
+                if (!hasPose) {
+                    return;
+                }
+                double goalX = goalX();
+                double goalY = goalY();
+                setSotmFlightTime(Math.hypot(goalY - poseY, goalX - poseX));
+                double predictedGoalX = goalX - velocityX * flightTimeSec;
+                double predictedGoalY = goalY - velocityY * flightTimeSec;
+                odoTarget = Math.atan2(predictedGoalY - poseY, predictedGoalX - poseX);
+                targetDeg = Math.toDegrees(odoTarget) - headingDeg + TRACKED_FORWARD_OFFSET_DEG;
                 break;
 
             case fixed:
+            default:
                 break;
         }
 
-
-        setAngle(targetDeg + closeoffset + faroffset + aimOffsetDeg);//`180` is rotating the turret by 180deg forward.
+        setAngle(targetDeg + aimOffsetDeg);
     }
 
-
-    public void faroffset(){
-        faroffset = offset +1;
-        closeoffset = 0;
+    private double goalX() {
+        return (targetingHpHive ? RobotConstants.HP_HIVE_X : RobotConstants.GARDEN_HIVE_X) + xOffset;
     }
 
-    public void closeoffset(){
-        faroffset = 0;
-        closeoffset = 3+offset;
+    private double goalY() {
+        return (targetingHpHive ? RobotConstants.HP_HIVE_Y : RobotConstants.GARDEN_HIVE_Y) + yOffset;
     }
 
+    public Command updateCommand() {
+        return new InstantCommand(this::update, this);
+    }
 
-    public Command autoTurretAngle(double angle) {
-        return new InstantCommand(() -> setTargetDegrees(angle));
+    /** Command-based equivalent of calling {@link #update()} every loop. */
+    public Command runUpdateCommand() {
+        return new RunCommand(this::update, this);
     }
 
     public double getTargetAngle() {
         return targetDeg;
     }
 
-    public double getOdoTarget() {
-        return odoTarget;
+    public double getCommandedAngleDeg() {
+        if (!Double.isFinite(cachedServoPos) || SERVO_UNITS_PER_DEGREE == 0.0) {
+            return 0.0;
+        }
+        return (cachedServoPos - TURRET_ZERO_POS) / SERVO_UNITS_PER_DEGREE;
     }
-
-    public double getError() {
-        return error;
-    }
-
-    public double getTurretAngle() {
-        return turretAngle;
-    }
-
-    public double getCalculatedAngleByPosition() {
-        return Math.toDegrees(odoTarget);
-    }
-
-    private double pos = 0;
-
-    public static final double servoCacheTolerance = 0.001; // ~0.32 deg
-    private double cachedServoPos = Double.NaN;
-
-    private double posTemp = 0;
-    private double previousTargetServoPos = Double.NaN;
-    private boolean wrapping = false;
 
     public boolean isWrapping() {
         return wrapping;
     }
 
     private void setAngle(double angle) {
-        posTemp = interpolateAngle(angle);
-        if (Double.isNaN(posTemp)) return;
+        double posTemp = interpolateAngle(angle);
+        if (Double.isNaN(posTemp)) {
+            return;
+        }
 
         if (!Double.isNaN(previousTargetServoPos)
                 && Math.abs(posTemp - previousTargetServoPos) >= TURRET_WRAP_POSITION_JUMP_THRESHOLD) {
@@ -260,20 +246,14 @@ public class Turret extends SubsystemBase {
         double nextPosition = cachedServoPos + Range.clip(positionError, -maxStep, maxStep);
         servoRateTimer.reset();
 
-        if (Math.abs(nextPosition - cachedServoPos) > servoCacheTolerance) {
+        if (Math.abs(nextPosition - cachedServoPos) > SERVO_CACHE_TOLERANCE) {
             s1.setPosition(nextPosition);
             s2.setPosition(nextPosition);
-
             cachedServoPos = nextPosition;
         }
-        if (wrapping && Math.abs(posTemp - cachedServoPos) <= servoCacheTolerance) {
+        if (wrapping && Math.abs(posTemp - cachedServoPos) <= SERVO_CACHE_TOLERANCE) {
             wrapping = false;
         }
-    }
-
-
-    public void invalidateServoCache() {
-        cachedServoPos = Double.NaN;
     }
 
     private double interpolateAngle(double angle) {
@@ -317,24 +297,23 @@ public class Turret extends SubsystemBase {
         }
 
         double targetPos = TURRET_ZERO_POS + chosenAngle * SERVO_UNITS_PER_DEGREE;
-        return pos = Range.clip(targetPos, minPos, maxPos);
+        return Range.clip(targetPos, minPos, maxPos);
     }
-
 
     public void setMode(Mode mode) {
         this.mode = mode;
     }
 
-    public double distanceToGoal(double xPosition, double yPosition) {
-        if (targetingHpHive) {
-            return Math.hypot(((hpHiveGoal.first+xOffset)-xPosition), ((hpHiveGoal.second+yOffset)-yPosition));
-        } else {
-            return Math.hypot(((gardenHiveGoal.first+xOffset)-xPosition), ((gardenHiveGoal.second+yOffset)-yPosition));
-        }
+    public Command setModeCommand(Mode mode) {
+        return new InstantCommand(() -> setMode(mode), this);
     }
 
-    public void incrementOffset(boolean up) {
-        offset = up ? offset + 2 : offset - 2;
+    public Mode getMode() {
+        return mode;
+    }
+
+    public double distanceToGoal(double xPosition, double yPosition) {
+        return Math.hypot(goalX() - xPosition, goalY() - yPosition);
     }
 
 }

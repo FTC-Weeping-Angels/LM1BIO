@@ -1,91 +1,109 @@
 package org.firstinspires.ftc.teamcode.Config.Subsystems;
 
-
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.Servo;
-import com.qualcomm.robotcore.hardware.ServoImplEx;
+import com.qualcomm.robotcore.util.Range;
+import com.seattlesolvers.solverslib.command.Command;
+import com.seattlesolvers.solverslib.command.InstantCommand;
 
-import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+import org.firstinspires.ftc.teamcode.Config.HardwareConfig;
 
-
+/**
+ * Motor directions follow {@link HardwareConfig} (the Pedro convention). The drive helpers use
+ * robot-frame signs: speed > 0 drives forward, strafe > 0 drives right, turn > 0 turns CCW.
+ * Outputs are negated internally to preserve the hardware polarity.
+ */
 public class Drivetrain {
     private DcMotorEx leftFront;
     private DcMotorEx rightFront;
     private DcMotorEx leftRear;
     private DcMotorEx rightRear;
-    private Servo ltilt;
-    private Servo rtilt;
 
+    public Drivetrain(HardwareMap hardwareMap) {
+        leftFront = hardwareMap.get(DcMotorEx.class, HardwareConfig.LF_NAME);
+        leftRear = hardwareMap.get(DcMotorEx.class, HardwareConfig.LB_NAME);
+        rightRear = hardwareMap.get(DcMotorEx.class, HardwareConfig.RB_NAME);
+        rightFront = hardwareMap.get(DcMotorEx.class, HardwareConfig.RF_NAME);
 
-    public double Speed, Strafe, Turn;
-    public double leftFrontPower, leftRearPower, rightFrontPower, rightRearPower;
+        leftFront.setDirection(HardwareConfig.LF_DIRECTION);
+        leftRear.setDirection(HardwareConfig.LB_DIRECTION);
+        rightFront.setDirection(HardwareConfig.RF_DIRECTION);
+        rightRear.setDirection(HardwareConfig.RB_DIRECTION);
 
-    public void init(HardwareMap hardwareMap) {
-        this.leftFront = hardwareMap.get(DcMotorEx.class, "lf");
-        this.leftRear = hardwareMap.get(DcMotorEx.class, "lb");
-        this.rightRear = hardwareMap.get(DcMotorEx.class, "rb");
-        this.rightFront = hardwareMap.get(DcMotorEx.class, "rf");
-
-        leftFront.setDirection(DcMotor.Direction.FORWARD);
-        leftRear.setDirection(DcMotor.Direction.FORWARD);
-        rightFront.setDirection(DcMotor.Direction.REVERSE);
-        rightRear.setDirection(DcMotor.Direction.REVERSE);
-
-        leftFront.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        leftRear.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        rightFront.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        rightRear.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-
-        leftFront.setPower(0);
-        leftRear.setPower(0);
-        rightFront.setPower(0);
-        rightRear.setPower(0);
+        setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         leftFront.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         leftRear.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         rightFront.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         rightRear.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+
+        stop();
     }
 
-    public void updateMotorPowers() {
-        leftFront.setPower(leftFrontPower);
-        rightFront.setPower(rightFrontPower);
-        leftRear.setPower(leftRearPower);
-        rightRear.setPower(rightRearPower);
+    /** Positive speed drives forward, positive strafe drives right, positive turn turns CCW. */
+    public void drive(double speed, double strafe, double turn) {
+        setWheelPowers(
+                speed - strafe + turn,
+                speed + strafe + turn,
+                speed + strafe - turn,
+                speed - strafe - turn);
     }
 
-
-    public void tiltpos(double pos){
-        ltilt.setPosition(pos);
-        rtilt.setPosition(pos);
+    public Command driveCommand(double speed, double strafe, double turn) {
+        return new InstantCommand(() -> drive(speed, strafe, turn));
     }
 
-    public Servo ltilt() {
-        return ltilt;
+    /** Positive turn turns the robot CCW. */
+    public void setTurn(double turn) {
+        setWheelPowers(turn, turn, -turn, -turn);
     }
 
-    public DcMotor getRightRear() {
-        return rightRear;
+    public Command setTurnCommand(double turn) {
+        return new InstantCommand(() -> setTurn(turn));
     }
 
-    public DcMotor getLeftRear() {
-        return leftRear;
+    /**
+     * Sets logical wheel powers: matching left/right pairs drive forward. Values are finite-guarded
+     * and clipped to [-1, 1].
+     */
+    public void setWheelPowers(double leftFrontPower, double leftRearPower,
+                               double rightFrontPower, double rightRearPower) {
+        leftFront.setPower(physical(leftFrontPower));
+        leftRear.setPower(physical(leftRearPower));
+        rightFront.setPower(physical(rightFrontPower));
+        rightRear.setPower(physical(rightRearPower));
     }
 
-    public DcMotor getRightFront() {
-        return rightFront;
+    public Command setWheelPowersCommand(double leftFrontPower, double leftRearPower,
+                                         double rightFrontPower, double rightRearPower) {
+        return new InstantCommand(() -> setWheelPowers(
+                leftFrontPower, leftRearPower, rightFrontPower, rightRearPower));
     }
 
-    public DcMotor getLeftFront() {
-        return leftFront;
+    public void stop() {
+        setWheelPowers(0, 0, 0, 0);
     }
 
-    public String getDriveTrainAMPS(){
-        return "Delivery leftFron Amps: " + String.format("%.2f", leftFront.getCurrent(CurrentUnit.AMPS)) + "\n" +
-                "Delivery rightFron Amps: " + String.format("%.2f", rightFront.getCurrent(CurrentUnit.AMPS)) + "\n" +
-                "Delivery leftRear Amps: " + String.format("%.2f", leftRear.getCurrent(CurrentUnit.AMPS)) + "\n" +
-                "Delivery rightRear Amps: " + String.format("%.2f", rightRear.getCurrent(CurrentUnit.AMPS)) + "\n";
+    public Command stopCommand() {
+        return new InstantCommand(this::stop);
+    }
+
+    public void setZeroPowerBehavior(DcMotor.ZeroPowerBehavior behavior) {
+        leftFront.setZeroPowerBehavior(behavior);
+        leftRear.setZeroPowerBehavior(behavior);
+        rightFront.setZeroPowerBehavior(behavior);
+        rightRear.setZeroPowerBehavior(behavior);
+    }
+
+    public Command setZeroPowerBehaviorCommand(DcMotor.ZeroPowerBehavior behavior) {
+        return new InstantCommand(() -> setZeroPowerBehavior(behavior));
+    }
+
+    private static double physical(double logicalPower) {
+        if (!Double.isFinite(logicalPower)) {
+            return 0.0;
+        }
+        return Range.clip(-logicalPower, -1.0, 1.0);
     }
 }

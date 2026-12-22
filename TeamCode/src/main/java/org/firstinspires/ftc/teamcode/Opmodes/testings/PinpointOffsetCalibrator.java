@@ -10,77 +10,75 @@ import com.qualcomm.robotcore.util.RobotLog;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
+import org.firstinspires.ftc.teamcode.Config.HardwareConfig;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Drivetrain;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Pinpoint pod direction + offset calibration. Standalone: does NOT use Localizer and does NOT use
- * or need any existing Pinpoint offsets. It reads the RAW pod encoders (ticks) and heading straight
- * from the Pinpoint and drives with Drivetrain.
+ * Pinpoint pod direction and offset calibration. Standalone: it does not use Localizer or need
+ * existing Pinpoint offsets. It reads raw pod encoder ticks and heading directly from Pinpoint
+ * and drives with Drivetrain.
  *
  * <h3>Steps</h3>
- * 1. FORWARD test: starts right after PLAY, robot drives forward a few inches. The X pod must be
- *    the one that moves. CROSS = it went forward -> the X pod direction is derived and it moves on.
- *    CIRCLE = it went the wrong way -> it runs again the opposite way and is checked again.
- * 2. LEFT test: same, strafing left, with the Y pod.
- * 3. A short turn probe, then the drive motors go limp and YOU move the robot by hand back onto the
- *    floor mark (position + heading) and press CROSS. The Pinpoint position and IMU are then
- *    reset (hands off!) and the spin test starts from that pose.
- * 4. SPIN: robot spins in place N turns, alternating CCW / CW, RUNS times. For a pod at position
+ * 1. Forward test: starts right after PLAY and drives forward a few inches. The X pod must move.
+ *    Cross confirms forward; Circle reverses the command and retries. This derives X pod direction.
+ * 2. Left test: same, strafing left, with the Y pod.
+ * 3. A short turn probe, then the drive motors go limp so you can move the robot by hand back onto
+ *    the floor mark (position and heading) and press Cross. Pinpoint position and IMU are reset,
+ *    then the spin test starts from that pose.
+ * 4. Spin: robot spins in place N turns, alternating CCW and CW, RUNS times. For a pod at position
  *    (forward f, left l) from the rotation center, a pure rotation of theta gives
  *        X pod travel = -l * theta      ->  xOffset (X pod, + = left)    = -dX / theta
  *        Y pod travel = +f * theta      ->  yOffset (Y pod, + = forward) = +dY / theta
- *    (travel signed so forward = +X, left = +Y from steps 1 and 2; theta CCW positive, Pinpoint's
- *    convention). A least-squares slope over every sample is used, then runs are averaged.
+ *    Travel is signed so forward is +X and left is +Y from steps 1 and 2; theta is CCW positive,
+ *    matching Pinpoint's convention. A least-squares slope over every sample is used, then runs
+ *    are averaged.
  *
  * <h3>Heading scale k</h3>
- * Pinpoint's heading comes from its gyro; a scale error there scales the offsets by the same
- * amount. With ALIGN_TO_MARK the robot is nudged back onto a floor mark after each run, so the
- * true rotation is exactly N*360 deg and k = reported / true is measured and applied.
+ * Pinpoint's heading comes from its gyro, so a scale error scales the offsets by the same amount.
+ * With ALIGN_TO_MARK the robot is nudged back onto a floor mark after each run, making the true
+ * rotation exactly N*360 deg and k = reported / true.
  *
  * <h3>Rotation center vs drivebase center</h3>
- * Offsets come out relative to the point the robot really spins about. If that is not the
- * drivebase center, set ROT_CENTER_*. Default 0 = robot spins about the drivebase center.
+ * Offsets are relative to the point the robot spins about. If that is not the drivebase center,
+ * set ROT_CENTER_*. Default 0 means the robot spins about the drivebase center.
  *
  * <h3>Setup</h3>
- * Flat floor, robot completely still during INIT (Pinpoint IMU reset). Leave a few feet of room.
- * If ALIGN_TO_MARK: put a tape line on the floor and line up a drivebase edge with it before PLAY.
+ * Use a flat floor, keep the robot completely still during INIT (Pinpoint IMU reset), and leave a
+ * few feet of room. If ALIGN_TO_MARK, put a tape line on the floor and line up a drivebase edge
+ * with it before PLAY.
  *
  * <h3>Controls</h3>
- * PS5 controller (gamepad1): CROSS = yes / aligned / on the mark, CIRCLE = no / skip alignment.
- * Manual realign: no controller driving, move the robot by hand, then CROSS. After each spin run,
- * right stick X nudges onto the mark (right = CW).
+ * PS5 controller (gamepad1): Cross means yes, aligned, or on the mark; Circle means no or skip.
+ * Manual realign: move the robot by hand, then press Cross. After each spin run, right stick X
+ * nudges onto the mark (right is CW).
  */
 @Config
 @TeleOp(name = "Pinpoint Offset Auto-Calibrate", group = "Testing")
 public class PinpointOffsetCalibrator extends LinearOpMode {
 
-    // ---- hardware ----
-    public static String PINPOINT_NAME = "pinpoint";
+    public static String PINPOINT_NAME = HardwareConfig.PINPOINT_NAME;
     /** goBILDA 4-bar pod: 2000 ticks / (32 mm * pi). Change if you use another pod. */
     public static double TICKS_PER_MM = 19.89436789;
 
-    // ---- rotation center relative to the DRIVEBASE CENTER (inches) ----
     public static double ROT_CENTER_FWD_OF_BASE_CENTER_IN = 0.0;
     public static double ROT_CENTER_LEFT_OF_BASE_CENTER_IN = 0.0;
 
-    // ---- direction tests ----
-    public static double MOVE_POWER_FORWARD = 0.20; // forward test power
-    public static double MOVE_POWER_LEFT = 0.30;    // left (strafe) test power
-    public static double MOVE_TICKS = 4000;   // ~8 in on a 4-bar pod
+    public static double MOVE_POWER_FORWARD = 0.20;
+    public static double MOVE_POWER_LEFT = 0.30;
+    public static double MOVE_TICKS = 4000;   // ~8 in on a 4-bar pod.
     public static double MOVE_TIMEOUT_S = 3.0;
-    public static double AXIS_DOMINANCE = 3.0; // main pod must move this many times more than the other
+    public static double AXIS_DOMINANCE = 3.0; // Main pod must move this many times more than the other.
 
-    // ---- spin test ----
-    public static int RUNS = 6;                 // alternates CCW, CW, ...
-    public static int TURNS = 5;                // full turns per run (more = more accurate)
-    public static double TURN_POWER = 0.38;      // cruise (max) spin power (must be >= MIN_POWER)
-    public static double MIN_POWER = 0.20;       // start/end power of every spin
-    public static double RAMP_UP_S = 3.0;        // smooth (S-curve) speed-up time
-    public static double DECEL_RAD = 3.0;        // smooth slow-down starts this far (reported) from target
-    public static double BREAK_BETWEEN_RUNS_S = 3.0; // rest between runs so the wheels/pods settle
+    public static int RUNS = 6;                 // Alternates CCW and CW.
+    public static int TURNS = 5;                // Full turns per run.
+    public static double TURN_POWER = 0.38;      // Must be >= MIN_POWER.
+    public static double MIN_POWER = 0.20;       // Start/end power of every spin.
+    public static double RAMP_UP_S = 3.0;
+    public static double DECEL_RAD = 3.0;        // Slowing starts this far (reported) from target.
+    public static double BREAK_BETWEEN_RUNS_S = 3.0; // Rest between runs so wheels and pods settle.
     public static boolean ALIGN_TO_MARK = true;
     public static double ALIGN_POWER = 0.10;
     public static double MAX_K_DEVIATION = 0.02;
@@ -93,14 +91,12 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
     private GoBildaPinpointDriver pinpoint;
     private Drivetrain drive;
 
-    // latest raw readings (ticks, radians wrapped)
+    // Latest raw readings (ticks, radians wrapped).
     private double rawX, rawY, rawH;
 
-    private int turnSign = 1;   // motor turn command sign that produces +heading
-    private int signX = 1;      // multiply raw X ticks by this -> forward positive
-    private int signY = 1;      // multiply raw Y ticks by this -> left positive
-    private int fwdCmd = 1;     // direction-test command sign that moves the robot physically forward
-    private int leftCmd = 1;    // direction-test command sign that moves the robot physically left
+    private int turnSign = 1;   // Motor command sign that produces +heading.
+    private int signX = 1;      // Multiplies raw X ticks to make forward positive.
+    private int signY = 1;      // Multiplies raw Y ticks to make left positive.
 
     private static class RunResult {
         int dir;
@@ -110,12 +106,11 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        drive = new Drivetrain();
-        drive.init(hardwareMap);
+        drive = new Drivetrain(hardwareMap);
 
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, PINPOINT_NAME);
         pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        // Raw baseline: both FORWARD. The recommended directions are derived from this baseline.
+        // Raw baseline uses FORWARD on both axes; recommended directions are derived from it.
         pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD,
                 GoBildaPinpointDriver.EncoderDirection.FORWARD);
         pinpoint.resetPosAndIMU();
@@ -133,11 +128,9 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
         List<RunResult> results = new ArrayList<>();
         String dirReport = "";
         try {
-            // ---------------- step 1: forward (auto-runs right after PLAY)
             signX = directionTest(true);
             if (signX == 0) return;
 
-            // ---------------- step 2: left
             signY = directionTest(false);
             if (signY == 0) return;
 
@@ -149,14 +142,12 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
             telemetry.update();
             sleep(1000);
 
-            // ---------------- step 3: turn probe, then manual realign + confirm
             if (!detectTurnSign()) {
                 abort("Robot did not rotate during the turn probe (check power / Pinpoint heading).");
                 return;
             }
             if (!manualRealign()) return;
 
-            // ---------------- step 4: spin
             for (int r = 0; r < RUNS && opModeIsActive() && !isStopRequested(); r++) {
                 RunResult res = doRun(r, (r % 2 == 0) ? 1 : -1);
                 if (res != null) results.add(res);
@@ -173,18 +164,14 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
         }
     }
 
-    // ------------------------------------------------------------------ direction tests
-
     /**
-     * Moves the robot forward (or left), asks for confirmation, and returns the pod sign
-     * (+1 / -1) that makes that direction positive; 0 if the test was aborted/stopped.
-     * CROSS = it went the right way -> done. CIRCLE = wrong way -> it runs again in the
-     * opposite direction and that run is checked the same way.
+     * Moves the robot forward (or left), asks for confirmation, and returns the pod sign (+1/-1)
+     * that makes that direction positive, or 0 if aborted. Cross accepts; Circle retries opposite.
      */
     private int directionTest(boolean forward) {
         final String name = forward ? "FORWARD" : "LEFT";
         final String wrong = forward ? "it went backward" : "it went right";
-        int cmd = 1; // +1 = Drivetrain's nominal command, -1 = opposite
+        int cmd = 1; // +1 is Drivetrain's nominal command; -1 is opposite.
         for (int attempt = 0; attempt < 2; attempt++) {
             double[] d = moveTest(forward, cmd);
             if (d == null) return 0;
@@ -200,16 +187,15 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
                     String.format("X ticks %d, Y ticks %d", (int) d[0], (int) d[1]));
             if (ok == null) return 0;
             if (ok) {
-                if (forward) fwdCmd = cmd; else leftCmd = cmd; // this command moves forward/left
-                return main >= 0 ? 1 : -1;              // this motion really was forward/left
+                return main >= 0 ? 1 : -1;              // This motion really was forward/left.
             }
-            cmd = -cmd; // wrong way: run again the opposite way
+            cmd = -cmd;
         }
         abort(name + " test: both directions were marked wrong. Check motor directions and rerun.");
         return 0;
     }
 
-    /** Drives forward or left (cmd = -1 reverses the command). Returns raw {dX, dY} ticks, null if stopped. */
+    /** Drives forward or left (cmd = -1 reverses it); returns raw {dX, dY} ticks, or null if stopped. */
     private double[] moveTest(boolean forward, int cmd) {
         read();
         double x0 = rawX, y0 = rawY;
@@ -219,7 +205,7 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
             read();
             if (Math.hypot(rawX - x0, rawY - y0) >= MOVE_TICKS) break;
             if (forward) setDrive(cmd * MOVE_POWER_FORWARD, 0);
-            else setDrive(0, -cmd * MOVE_POWER_LEFT); // negative strafe command = left in Drivetrain's convention
+            else setDrive(0, -cmd * MOVE_POWER_LEFT); // Negative strafe drives left in Drivetrain's convention.
             telemetry.addLine((forward ? "FORWARD" : "LEFT") + " test" + (cmd < 0 ? " (opposite direction)" : "") + "...");
             telemetry.addData("dX / dY ticks", "%d / %d", (int) (rawX - x0), (int) (rawY - y0));
             telemetry.update();
@@ -230,7 +216,7 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
         return new double[]{rawX - x0, rawY - y0};
     }
 
-    /** Returns TRUE for CROSS, FALSE for CIRCLE, null if stopped. */
+    /** Returns true for Cross, false for Circle, or null if stopped. */
     private Boolean askYesNo(String question, String info) {
         boolean prevA = gamepad1.cross, prevB = gamepad1.circle;
         while (opModeIsActive() && !isStopRequested()) {
@@ -248,9 +234,9 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
     }
 
     /**
-     * Motors go limp (FLOAT) so you can push the robot by hand back onto its mark - position and
-     * heading. CROSS = done: motors brake again, then the Pinpoint position + IMU are reset so the
-     * spin test starts from a clean zero. Returns false if stopped.
+     * Motors go limp (FLOAT) so you can push the robot back onto its mark. Cross brakes again and
+     * resets Pinpoint position and IMU so the spin test starts from a clean zero. Returns false if
+     * stopped.
      */
     private boolean manualRealign() {
         stopDrive();
@@ -272,13 +258,13 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
         setDriveZeroPower(DcMotor.ZeroPowerBehavior.BRAKE);
         if (!opModeIsActive() || isStopRequested()) return false;
 
-        // robot must be completely still while the IMU is recalibrated
+        // The robot must be still while the IMU is recalibrated.
         telemetry.addLine("Hands off - zeroing Pinpoint position + IMU...");
         telemetry.update();
         sleep(800);
         pinpoint.resetPosAndIMU();
         sleep(600);
-        for (int i = 0; i < 5; i++) { // let the first readings after the reset come in
+        for (int i = 0; i < 5; i++) { // Let the first readings after reset arrive.
             read();
             sleep(100);
         }
@@ -290,10 +276,7 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
     }
 
     private void setDriveZeroPower(DcMotor.ZeroPowerBehavior behavior) {
-        drive.getLeftFront().setZeroPowerBehavior(behavior);
-        drive.getLeftRear().setZeroPowerBehavior(behavior);
-        drive.getRightFront().setZeroPowerBehavior(behavior);
-        drive.getRightRear().setZeroPowerBehavior(behavior);
+        drive.setZeroPowerBehavior(behavior);
     }
 
     private void abort(String msg) {
@@ -304,8 +287,6 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
             sleep(250);
         }
     }
-
-    // ------------------------------------------------------------------ one spin run
 
     private RunResult doRun(int runIndex, int dir) {
         read();
@@ -320,7 +301,6 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
         ElapsedTime timer = new ElapsedTime();
         timer.reset();
 
-        // ---- phase 1: automatic spin
         while (opModeIsActive() && !isStopRequested()) {
             read();
             phi += AngleUnit.normalizeRadians(rawH - prevH);
@@ -330,7 +310,7 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
             double remaining = targetPhi - dir * phi;
             if (remaining <= 0) break;
 
-            // S-curve in (time) and out (remaining angle): gentle angular acceleration, no jerk
+            // Smoothstep in time and out by remaining angle gives gentle acceleration and no jerk.
             double up = smooth(timer.seconds() / RAMP_UP_S);
             double down = smooth(remaining / DECEL_RAD);
             double cruise = Math.max(TURN_POWER, MIN_POWER);
@@ -343,7 +323,6 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
         }
         setTurn(0);
 
-        // ---- phase 2: settle (keeps recording)
         ElapsedTime still = new ElapsedTime(), settle = new ElapsedTime();
         still.reset();
         settle.reset();
@@ -358,7 +337,6 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
             telemetry.update();
         }
 
-        // ---- phase 3: optional alignment to floor mark (measures heading scale k)
         boolean skipped = !ALIGN_TO_MARK;
         boolean prevA = gamepad1.cross, prevB = gamepad1.circle;
         while (ALIGN_TO_MARK && opModeIsActive() && !isStopRequested()) {
@@ -366,7 +344,7 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
             phi += AngleUnit.normalizeRadians(rawH - prevH);
             prevH = rawH;
             record(s, phi, x0, y0, ticksPerInch);
-            setTurn(-gamepad1.right_stick_x * ALIGN_POWER); // stick right = clockwise
+            setTurn(-gamepad1.right_stick_x * ALIGN_POWER); // Stick right turns clockwise.
 
             boolean a = gamepad1.cross, b = gamepad1.circle;
             boolean aEdge = a && !prevA, bEdge = b && !prevB;
@@ -387,7 +365,7 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
         phi += AngleUnit.normalizeRadians(rawH - prevH);
         record(s, phi, x0, y0, ticksPerInch);
 
-        double k = skipped ? 1.0 : (dir * phi) / (TURNS * 2.0 * Math.PI); // reported / true
+        double k = skipped ? 1.0 : (dir * phi) / (TURNS * 2.0 * Math.PI); // Reported / true.
         RunResult res = solve(s, k, dir);
         res.skippedAlign = skipped;
         RobotLog.ii(TAG, "run %d dir %+d: x=%.5f y=%.5f k=%.5f rmsX=%.5f rmsY=%.5f%s", runIndex + 1, dir,
@@ -442,14 +420,12 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
         r.rmsX = Math.sqrt(sx / s.size());
         r.rmsY = Math.sqrt(sy / s.size());
 
-        // X pod travel = -(left position) * theta ; Y pod travel = +(forward position) * theta
+        // X pod travel = -(left position) * theta; Y pod travel = +(forward position) * theta.
         r.xOffset = -k * slopeX + ROT_CENTER_LEFT_OF_BASE_CENTER_IN;
         r.yOffset = k * slopeY + ROT_CENTER_FWD_OF_BASE_CENTER_IN;
         r.ok = true;
         return r;
     }
-
-    // ------------------------------------------------------------------ helpers
 
     private void read() {
         pinpoint.update();
@@ -458,31 +434,19 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
         rawH = pinpoint.getHeading(AngleUnit.RADIANS);
     }
 
-    /** speed + = forward, strafe + = right (same mix as testingtele). */
+    /** Positive speed drives forward and positive strafe drives right (same mix as testingtele). */
     private void setDrive(double speed, double strafe) {
-        drive.leftFrontPower = speed - strafe;
-        drive.rightFrontPower = speed + strafe;
-        drive.leftRearPower = speed + strafe;
-        drive.rightRearPower = speed - strafe;
-        drive.updateMotorPowers();
+        drive.setWheelPowers(speed - strafe, speed + strafe, speed + strafe, speed - strafe);
     }
 
-    /** ccw > 0 turns the robot counter-clockwise (+heading). */
+    /** Positive ccw turns the robot counter-clockwise (+heading). */
     private void setTurn(double ccw) {
         double t = turnSign * ccw;
-        drive.leftFrontPower = t;
-        drive.leftRearPower = t;
-        drive.rightFrontPower = -t;
-        drive.rightRearPower = -t;
-        drive.updateMotorPowers();
+        drive.setWheelPowers(t, t, -t, -t);
     }
 
     private void stopDrive() {
-        drive.leftFrontPower = 0;
-        drive.leftRearPower = 0;
-        drive.rightFrontPower = 0;
-        drive.rightRearPower = 0;
-        drive.updateMotorPowers();
+        drive.stop();
     }
 
     /** Short probe spin to learn which motor sign gives +heading. */
@@ -511,8 +475,6 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
         turnSign = acc > 0 ? 1 : -1;
         return true;
     }
-
-    // ------------------------------------------------------------------ output
 
     private void showSummary(List<RunResult> results, String dirReport, boolean log) {
         telemetry.addLine("=== RESULTS (inches) ===");

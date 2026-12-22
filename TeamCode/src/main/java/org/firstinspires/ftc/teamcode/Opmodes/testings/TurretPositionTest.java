@@ -14,6 +14,7 @@ public class TurretPositionTest extends LinearOpMode {
     public void runOpMode() {
         Turret turret = new Turret(hardwareMap, true);
         turret.setMode(Turret.Mode.fixed);
+        Turret.MANUAL_TARGET_ANGLE_DEG = 0;
 
         boolean previousUp = false;
         boolean previousDown = false;
@@ -21,7 +22,7 @@ public class TurretPositionTest extends LinearOpMode {
         boolean previousRight = false;
         boolean previousA = false;
 
-        telemetry.addLine("D-pad up/down: +/-5 deg; left/right: +/-15 deg; A: zero");
+        telemetry.addLine("D-pad up/down: +/-1 deg; left/right: +/-15 deg; A: zero");
         telemetry.addLine("You can also edit Turret.MANUAL_TARGET_ANGLE_DEG in FTC Dashboard.");
         telemetry.update();
         waitForStart();

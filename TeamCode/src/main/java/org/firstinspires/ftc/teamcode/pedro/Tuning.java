@@ -21,7 +21,6 @@ public class Tuning {
     public static Procedure tests() {
         return new Tests(hardwareMap -> new Mecanum(hardwareMap, Constants.drivetrainConfig), (hardwareMap -> new PinpointLocalizer(hardwareMap, Constants.localizerConfig)), () -> new Foresight(Constants.foresightConfig));
     }
-    // Tuners go here
     @Tuner
     public static Procedure pinpointTuner() {
         return new PinpointTuner();

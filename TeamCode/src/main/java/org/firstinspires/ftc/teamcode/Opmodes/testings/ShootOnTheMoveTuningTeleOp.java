@@ -1,7 +1,5 @@
 package org.firstinspires.ftc.teamcode.Opmodes.testings;
 
-import android.util.Pair;
-
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
@@ -14,7 +12,7 @@ import org.firstinspires.ftc.teamcode.Config.Subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
-import org.firstinspires.ftc.teamcode.Config.Subsystems.shootersauce;
+import org.firstinspires.ftc.teamcode.Config.Subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.Control.LookUpTable;
 import org.firstinspires.ftc.teamcode.Util.RobotConstants;
 
@@ -27,19 +25,17 @@ public class ShootOnTheMoveTuningTeleOp extends LinearOpMode {
     private static final double HOOD_ADJUST_STEP = 0.01;
     private static final double HOOD_TRIGGER_THRESHOLD = 0.5;
     private static final double TURRET_AIM_OFFSET_STEP_DEG = 1.0;
-    private static final double HIVE_SELECTION_Y_IN = 70.75;
-    private static final double DASHBOARD_CENTER_IN = 70.75;
+    private static final double DASHBOARD_CENTER_IN = RobotConstants.FIELD_MIDLINE_Y_IN;
 
     @Override
     public void runOpMode() {
-        Drivetrain drive = new Drivetrain();
-        drive.init(hardwareMap);
+        Drivetrain drive = new Drivetrain(hardwareMap);
         Intake intake = new Intake(hardwareMap);
         Localizer localizer = new Localizer(hardwareMap);
+        localizer.setStartPose(15, 92.1, Math.toRadians(-90));
         Turret turret = new Turret(hardwareMap, false);
         turret.setMode(Turret.Mode.sotm);
-        shootersauce shooter = new shootersauce(hardwareMap);
-        LookUpTable shooterTable = new LookUpTable();
+        Shooter shooter = new Shooter(hardwareMap);
         FtcDashboard dashboard = FtcDashboard.getInstance();
 
         Gamepad current1 = new Gamepad();
@@ -65,6 +61,8 @@ public class ShootOnTheMoveTuningTeleOp extends LinearOpMode {
         double shooterTargetVelocity = 0;
         double shooterVelocityOffset = 0;
         double hoodOffset = -0.001;
+        double manualBlockerPosition = Intake.BLOCKER_BLOCKED_POS;
+        boolean manualBlockerAdjusted = false;
 
         try {
             while (opModeIsActive()) {
@@ -73,23 +71,21 @@ public class ShootOnTheMoveTuningTeleOp extends LinearOpMode {
                 previous2.copy(current2);
                 current2.copy(gamepad2);
 
-                // Match testingtele's startup servo sequence: flower down, nectar down, flower up.
                 if (servoStartupPhase == 0) {
-                    intake.setdroppos(0.99);
+                    intake.setFlowerPosition(Intake.FLOWER_DOWN_POS);
                     servoStartupTimer.reset();
                     servoStartupPhase = 1;
                 } else if (servoStartupPhase == 1
                         && servoStartupTimer.milliseconds() >= SERVO_STARTUP_WAIT_MS) {
-                    intake.getnectar().setPosition(0.33);
+                    intake.setNectarPosition(0.33);
                     servoStartupTimer.reset();
                     servoStartupPhase = 2;
                 } else if (servoStartupPhase == 2
                         && servoStartupTimer.milliseconds() >= 800) {
-                    intake.setdroppos(0.7);
+                    intake.setFlowerPosition(Intake.FLOWER_UP_POS);
                     servoStartupPhase = 3;
                 }
 
-                // Same field pose presets as testingtele.
                 if (current1.square && !previous1.square) {
                     localizer.setPose(38, 72, Math.toRadians(0));
                 }
@@ -122,49 +118,51 @@ public class ShootOnTheMoveTuningTeleOp extends LinearOpMode {
                     shooterVelocityOffset -= SHOOTER_VELOCITY_ADJUST_STEP;
                 }
                 if (current2.dpad_left && !previous2.dpad_left) {
-                    intake.setnectarup();
+                    intake.nectarUp();
                 }
                 if (current2.dpad_right && !previous2.dpad_right) {
-                    intake.setnectardown();
+                    intake.nectarDown();
                 }
 
-                // Keep drive axes and mecanum mixing identical to testingtele.
-                drive.Speed = gamepad1.left_stick_y;
-                drive.Strafe = gamepad1.left_stick_x;
-                drive.Turn = -gamepad1.right_stick_x * 0.9;
-                drive.leftFrontPower = Range.clip(drive.Speed - drive.Strafe + drive.Turn, -1, 1);
-                drive.rightFrontPower = Range.clip(drive.Speed + drive.Strafe - drive.Turn, -1, 1);
-                drive.leftRearPower = Range.clip(drive.Speed + drive.Strafe + drive.Turn, -1, 1);
-                drive.rightRearPower = Range.clip(drive.Speed - drive.Strafe - drive.Turn, -1, 1);
-                drive.updateMotorPowers();
+                drive.drive(gamepad1.left_stick_y, gamepad1.left_stick_x,
+                        -gamepad1.right_stick_x * 0.9);
 
-                // Copy testingtele intake and transfer behavior.
+                double openBlocker = manualBlockerAdjusted
+                        ? manualBlockerPosition : Intake.BLOCKER_OPEN_POS;
+                double closedBlocker = manualBlockerAdjusted
+                        ? manualBlockerPosition : Intake.BLOCKER_BLOCKED_POS;
                 if (current1.right_bumper) {
-                    intake.set(1, 0.71, intake.UP);
+                    intake.set(1, 0.71, openBlocker);
                 } else if (current1.right_trigger >= 0.5) {
-                    if (!intake.topball().getState()) {
-                        intake.set(1, 1);
+                    if (!intake.isTopBallDetected()) {
+                        intake.set(1, 1, closedBlocker);
                     } else {
-                        intake.set(1, 0);
+                        intake.set(1, 0, closedBlocker);
                     }
                 } else if (current1.left_trigger >= 0.5) {
-                    intake.set(-1, -1, intake.UP);
+                    intake.set(-1, -1, openBlocker);
                 } else {
-                    intake.set(0, 0);
+                    intake.set(0, 0, closedBlocker);
                 }
                 intake.updateBallDetectionLed();
 
                 if (current1.dpad_left) {
-                    intake.setblockpos(intake.getstopper().getPosition() + 0.005);
+                    manualBlockerPosition = Range.clip(
+                            manualBlockerPosition + 0.005, 0.0, 1.0);
+                    manualBlockerAdjusted = true;
+                    intake.setBlockerPosition(manualBlockerPosition);
                 }
                 if (current1.dpad_right) {
-                    intake.setblockpos(intake.getstopper().getPosition() - 0.005);
+                    manualBlockerPosition = Range.clip(
+                            manualBlockerPosition - 0.005, 0.0, 1.0);
+                    manualBlockerAdjusted = true;
+                    intake.setBlockerPosition(manualBlockerPosition);
                 }
                 if (current1.dpad_up) {
-                    intake.setdroppos(0.7);
+                    intake.setFlowerPosition(Intake.FLOWER_UP_POS);
                 }
                 if (current1.dpad_down) {
-                    intake.setdroppos(0.99);
+                    intake.setFlowerPosition(Intake.FLOWER_DOWN_POS);
                 }
 
                 localizer.update();
@@ -174,29 +172,29 @@ public class ShootOnTheMoveTuningTeleOp extends LinearOpMode {
                 double headingDeg = Math.toDegrees(headingRad);
                 double velocityX = localizer.getVelocityXInchesPerSecond();
                 double velocityY = localizer.getVelocityYInchesPerSecond();
-                boolean targetingHpHive = y >= HIVE_SELECTION_Y_IN;
+                boolean targetingHpHive = y >= RobotConstants.FIELD_MIDLINE_Y_IN;
 
                 turret.setTargetingHpHive(targetingHpHive);
-                turret.setPose(new Pair<>(x, y), headingDeg);
+                turret.setPose(x, y, headingDeg);
                 turret.setSotmVelocity(velocityX, velocityY);
                 turret.update();
 
                 double distance = turret.distanceToGoal(x, y);
-                double lookupVelocity = shooterTable.getRPM(distance);
-                double lookupHoodPosition = shooterTable.getHood(distance);
+                double lookupVelocity = LookUpTable.getRPM(distance);
+                double lookupHoodPosition = LookUpTable.getHood(distance);
                 double appliedHoodPosition = Range.clip(lookupHoodPosition + hoodOffset, 0.0, 1.0);
-                shooter.sethoodPosition(appliedHoodPosition);
+                shooter.setHoodPosition(appliedHoodPosition);
 
                 if (shooterEnabled) {
                     shooterTargetVelocity = Range.clip(
                             lookupVelocity + shooterVelocityOffset,
                             0,
                             MAX_SHOOTER_VELOCITY_TICKS_PER_SEC);
-                    shooter.getTargetRPM(shooterTargetVelocity);
-                    shooter.shooterspeed();
+                    shooter.setTargetVelocity(shooterTargetVelocity);
+                    shooter.update();
                 } else {
                     shooterTargetVelocity = 0;
-                    shooter.stopShooter();
+                    shooter.stop();
                 }
 
                 double dashboardX = x - DASHBOARD_CENTER_IN;
@@ -235,26 +233,22 @@ public class ShootOnTheMoveTuningTeleOp extends LinearOpMode {
                 telemetry.addData("Turret aim offset", "%.1f deg", turret.getAimOffsetDeg());
                 telemetry.addData("Distance to hive", "%.1f in", distance);
                 telemetry.addData("Nectar / stopper position", "%.2f / %.2f",
-                        intake.getnectar().getPosition(), intake.getstopper().getPosition());
-                telemetry.addData("Flower position", "%.3f", intake.getDropdown().getPosition());
-                telemetry.addData("Top ball sensor", intake.topball().getState());
+                        intake.getNectarPosition(), intake.getBlockerPosition());
+                telemetry.addData("Flower position", "%.3f", intake.getFlowerPosition());
+                telemetry.addData("Top ball sensor", intake.isTopBallDetected());
                 telemetry.addData("Shooter", shooterEnabled ? "ON" : "OFF");
                 telemetry.addData("Shooter target", "%.0f ticks/s", shooterTargetVelocity);
                 telemetry.addData("Shooter velocity offset", "%+.0f ticks/s", shooterVelocityOffset);
                 telemetry.addData("Shooter measured", "%.0f ticks/s",
-                        shooter.getbottomshooter().getVelocity());
+                        shooter.getBottomVelocity());
                 telemetry.addData("Hood position / offset", "%.3f / %+.3f",
                         appliedHoodPosition, hoodOffset);
                 telemetry.update();
             }
         } finally {
-            shooter.stopShooter();
-            intake.set(0, 0);
-            drive.leftFrontPower = 0;
-            drive.rightFrontPower = 0;
-            drive.leftRearPower = 0;
-            drive.rightRearPower = 0;
-            drive.updateMotorPowers();
+            shooter.stop();
+            intake.stop();
+            drive.stop();
         }
     }
 }

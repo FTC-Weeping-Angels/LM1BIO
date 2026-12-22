@@ -6,7 +6,7 @@ public class PIDController {
     private double kP, kI, kD, kF, integral, lastError, lastTime;
     private boolean isVelocity;
     private double deadband = 0.15;
-    private double ffRampRange = 5.0; // Angle range over which kF is linearly ramped
+    private double ffRampRange = 5.0; // Degrees over which kF ramps in.
 
     public PIDController(double p, double i, double d, double f, boolean velocityMode){
         kP = p;
@@ -36,7 +36,6 @@ public class PIDController {
         double error = target - current;
         double absError = Math.abs(error);
 
-        // --- DEADBAND LOGIC ---
         if (!isVelocity && absError < deadband) {
             integral = 0;
             lastError = error;
@@ -57,9 +56,7 @@ public class PIDController {
         if (isVelocity) {
             ff = kF * (target / 5200);
         } else {
-            // --- RAMPED FEEDFORWARD ---
-            // Instead of a hard jump, we ramp kF from 0 to full over 'ffRampRange'
-            // This removes the "kick" that causes micro-oscillations/chatter.
+            // Ramp kF over ffRampRange to avoid the startup kick that causes chatter.
             double ffScale = Math.min(absError / ffRampRange, 1.0);
             ff = Math.signum(error) * kF * ffScale;
         }

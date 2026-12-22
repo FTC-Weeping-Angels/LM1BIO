@@ -10,11 +10,10 @@ import com.pedropathing.revhub.drivetrains.MecanumConfig;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.localizers.PinpointConfig;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
-import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.teamcode.Config.HardwareConfig;
 
 public class Constants {
     public static Follower create(HardwareMap h) {
@@ -26,23 +25,23 @@ public class Constants {
     }
 
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
-        c.frontLeftName.set("lf");
-        c.frontRightName.set("rf");
-        c.backLeftName.set("lb");
-        c.backRightName.set("rb");
-        c.frontLeftDirection.set(DcMotorSimple.Direction.REVERSE);
-        c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
-        c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
-        c.backRightDirection.set(DcMotorSimple.Direction.FORWARD);
+        c.frontLeftName.set(HardwareConfig.LF_NAME);
+        c.frontRightName.set(HardwareConfig.RF_NAME);
+        c.backLeftName.set(HardwareConfig.LB_NAME);
+        c.backRightName.set(HardwareConfig.RB_NAME);
+        c.frontLeftDirection.set(HardwareConfig.LF_DIRECTION);
+        c.frontRightDirection.set(HardwareConfig.RF_DIRECTION);
+        c.backLeftDirection.set(HardwareConfig.LB_DIRECTION);
+        c.backRightDirection.set(HardwareConfig.RB_DIRECTION);
     });
 
     public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
-        c.name.set("pinpoint");
-        c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        c.xPodOffset.set(3.1982);
-        c.yPodOffset.set(-6.7594);
-        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
-        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
+        c.name.set(HardwareConfig.PINPOINT_NAME);
+        c.podType.set(HardwareConfig.PINPOINT_POD);
+        c.xPodOffset.set(HardwareConfig.PINPOINT_X_OFFSET_IN);
+        c.yPodOffset.set(HardwareConfig.PINPOINT_Y_OFFSET_IN);
+        c.xPodDirection.set(HardwareConfig.PINPOINT_X_DIRECTION);
+        c.yPodDirection.set(HardwareConfig.PINPOINT_Y_DIRECTION);
         c.globalDistanceUnit.set(DistanceUnit.INCH);
         c.offsetUnits.set(DistanceUnit.INCH);
     });

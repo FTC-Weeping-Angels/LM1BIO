@@ -1,81 +1,76 @@
 package org.firstinspires.ftc.teamcode.Control;
+
 import com.arcrobotics.ftclib.util.InterpLUT;
 
-public class LookUpTable {
-    InterpLUT rpm = new InterpLUT();
-    InterpLUT hood = new InterpLUT();
-    InterpLUT time = new InterpLUT();
-    InterpLUT transferPower = new InterpLUT();
-    public LookUpTable(){
+/**
+ * Shared distance-keyed shooter table. Distances are turret-to-goal inches.
+ * "RPM" values are actually encoder ticks per second used by the shooter velocity controller.
+ */
+public final class LookUpTable {
+    private static final InterpLUT RPM = new InterpLUT();
+    private static final InterpLUT HOOD = new InterpLUT();
+    private static final InterpLUT TIME = new InterpLUT();
 
-        // Clamping floor
-        rpm.add(-1000, 1910);
-        hood.add(-1000, 0.9);
-        time.add(-1000, 0.46);
-        transferPower.add(-1000, 1.0);
-        // New values from firm table
+    static {
+        RPM.add(-1000, 1910);
+        HOOD.add(-1000, 0.9);
+        TIME.add(-1000, 0.46);
 
+        RPM.add(27, 1920);
+        HOOD.add(27, 0.83);
+        TIME.add(27, 0.5);
 
-        rpm.add(27, 1920);//!!!!!!!!
-        hood.add(27 , 0.83);
-        time.add(27, 0.5);
+        RPM.add(31, 2060);
+        HOOD.add(31, 0.83);
+        TIME.add(31, 0.68);
 
-        rpm.add(31, 2060);//!!!!!!!!
-        hood.add(31 , 0.83);
-        time.add(31,.68);
+        RPM.add(44, 2090);
+        HOOD.add(44, 0.79);
+        TIME.add(44, 0.78);
 
-        rpm.add(44, 2090);
-        hood.add(44 , 0.79);
-        time.add(44,.78);
+        RPM.add(50, 2155);
+        HOOD.add(50, 0.75);
+        TIME.add(50, 0.84);
 
-        rpm.add(50, 2155);
-        hood.add(50, 0.75);
-        time.add(50,.84);
+        RPM.add(55, 2200);
+        HOOD.add(55, 0.72);
+        TIME.add(55, 0.87);
 
-        rpm.add(55, 2200);
-        hood.add(55, 0.72);
-        time.add(55,.87);
+        RPM.add(65, 2300);
+        TIME.add(65, 0.93);
 
-        rpm.add(65, 2300);
-        hood.add(65 , 0.770);///////
-        time.add(65,.93);
+        RPM.add(75, 2405);
+        HOOD.add(75, 0.750);
+        TIME.add(75, 0.93);
 
-        rpm.add(75, 2405);
-        hood.add(75, 0.750);///////
-        time.add(75,.93);
+        RPM.add(88, 2520);
+        HOOD.add(88, 0.750);
+        TIME.add(88, 0.93);
 
-        rpm.add(88, 2520);
-        hood.add(88, 0.750);/////
-        time.add(88,.93);
-        // Clamping ceiling
-        rpm.add(1000, 2520);
-        hood.add(1000, 0.6);
-        time.add(1000, 0.97);
-        transferPower.add(1000, 0.5);
+        RPM.add(1000, 2520);
+        HOOD.add(1000, 0.6);
+        TIME.add(1000, 0.97);
 
-
-        rpm.createLUT();
-        hood.createLUT();
-        time.createLUT();
-        transferPower.createLUT();
-
+        RPM.createLUT();
+        HOOD.createLUT();
+        TIME.createLUT();
     }
 
-    public double getRPM(double distance){
-        return rpm.get(distance);
+    private LookUpTable() {
     }
 
-    public double getHood(double distance){
-        return hood.get(distance);
+    /** Target shooter velocity in encoder ticks per second. */
+    public static double getRPM(double distanceIn) {
+        return RPM.get(distanceIn);
     }
 
-    public double getTime(double distance){
-        return time.get(distance);
+    /** Hood servo position (0..1). */
+    public static double getHood(double distanceIn) {
+        return HOOD.get(distanceIn);
     }
 
-    public double getTransferPower(double distance){
-        return transferPower.get(distance);
+    /** Estimated projectile flight time in seconds. */
+    public static double getTime(double distanceIn) {
+        return TIME.get(distanceIn);
     }
-
-
 }

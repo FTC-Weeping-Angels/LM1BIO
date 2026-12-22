@@ -28,8 +28,8 @@ package org.firstinspires.ftc.teamcode.Util;
  * cluster (redGarden -> 42-45, blueGarden -> 38-41). RED uses the table above unchanged. This is
  * a field-flip workaround for the un-rotated path; remove it if the blue path is ever mirrored.
  *
- * <p>These are used to bound what the Limelight is allowed to count, e.g.
- * {@code localizer.getTagCount(FieldTags.forZone(r.rayCast.getFirstZoneId(), alliance))}.
+ * <p>These bound what the Limelight is allowed to count, e.g.
+ * {@code localizer.getTagCount(snapshot, FieldTags.forZone(r.rayCast.getFirstZoneId(), alliance))}.
  */
 public final class FieldTags {
 

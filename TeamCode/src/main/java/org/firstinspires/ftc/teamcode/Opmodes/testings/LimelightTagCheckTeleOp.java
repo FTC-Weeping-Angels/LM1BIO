@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode.Opmodes.testings;
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
-import com.qualcomm.robotcore.util.Range;
 import com.seattlesolvers.solverslib.command.ConditionalCommand;
 import com.seattlesolvers.solverslib.command.InstantCommand;
 import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
@@ -21,17 +20,14 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Command-based one-shot Limelight check. Mirrors the {@code threetip} tip detection: start
- * scanning with {@link Localizer#pollLimelight()}, let frames arrive, then evaluate
- * {@link Localizer#isTipped(int...)} as the condition of a {@link ConditionalCommand} (the same
- * hold/shoot shape as the auto) against the allowed tag set the auto uses
- * ({@link FieldTags#forZone} from the current zone + alliance). Each branch records the result
- * instead of firing.
+ * Mirrors the {@code threetip} tip check: start scanning with {@link Localizer#start()}, wait for
+ * frames, then evaluate {@link Localizer#isTipped(Localizer.Snapshot, int...)} in a
+ * {@link ConditionalCommand} against the allowed tags for the current zone and alliance. Each
+ * branch records the result instead of firing.
  *
- * <p>G1 Cross runs a check. G1 Triangle toggles the alliance tag set. G1 Square resets Pinpoint
- * x/y to the same preset {@code testingtele} uses, keeping the current heading. Sticks drive.
- * Nothing polls the camera outside a check, and it is paused again when the command finishes,
- * exactly like the auto.
+ * <p>G1 Cross runs a check. G1 Triangle toggles alliance. G1 Square resets Pinpoint x/y to the
+ * same preset as testingtele while keeping heading. Sticks drive. The camera is paused when the
+ * command finishes.
  */
 @Config
 @TeleOp(name = "Limelight Tag Check", group = "Testing")
@@ -48,6 +44,7 @@ public class LimelightTagCheckTeleOp extends OpModeCommand {
     public static double RELOCALIZE_Y_IN = 72;
 
     private Localizer localizer;
+    private Localizer.Snapshot lastCheckSnapshot;
     private RayCasting zones;
     private Drivetrain drive;
 
@@ -56,11 +53,10 @@ public class LimelightTagCheckTeleOp extends OpModeCommand {
     private boolean previousSquare = false;
     private boolean checking = false;
 
-    // Last x/y reset result.
     private String relocalizeStatus = "not tried";
     private final ElapsedTime sinceRelocalize = new ElapsedTime();
 
-    // Snapshot of the last check, all read from the same frame.
+    // All fields below come from the same snapshot.
     private boolean checked = false;
     private int tagsSeen = 0, tagsUsed = 0, tagsAllowed = 0;
     private List<Integer> idsSeen;
@@ -72,11 +68,11 @@ public class LimelightTagCheckTeleOp extends OpModeCommand {
 
     @Override
     public void initialize() {
-        reset(); // drop anything left over from a previous mode
+        reset(); // Drop anything left over from a previous mode.
         localizer = new Localizer(hardwareMap);
+        localizer.setStartPose(15, 92.1, Math.toRadians(-90));
         zones = Robot.createFieldHalves();
-        drive = new Drivetrain();
-        drive.init(hardwareMap);
+        drive = new Drivetrain(hardwareMap);
         sinceCheck.reset();
         sinceRelocalize.reset();
     }
@@ -91,21 +87,10 @@ public class LimelightTagCheckTeleOp extends OpModeCommand {
     }
 
     @Override
-    public void start() {
-        localizer.setPipeline(9);
-    }
-
-    @Override
     public void loop() {
-        // Mecanum drive, same stick mapping as testingtele/LimelightReadTest.
-        drive.Speed = gamepad1.left_stick_y;  // inverted forward/backward
-        drive.Strafe = gamepad1.left_stick_x;
-        drive.Turn = -gamepad1.right_stick_x * 0.9;
-        drive.leftFrontPower = Range.clip(drive.Speed - drive.Strafe + drive.Turn, -1, 1);
-        drive.rightFrontPower = Range.clip(drive.Speed + drive.Strafe - drive.Turn, -1, 1);
-        drive.leftRearPower = Range.clip(drive.Speed + drive.Strafe + drive.Turn, -1, 1);
-        drive.rightRearPower = Range.clip(drive.Speed - drive.Strafe - drive.Turn, -1, 1);
-        drive.updateMotorPowers();
+        // Same stick mapping as testingtele and LimelightReadTest.
+        drive.drive(gamepad1.left_stick_y, gamepad1.left_stick_x,
+                -gamepad1.right_stick_x * 0.9);
 
         localizer.update();
         zones.update(localizer.getX(), localizer.getY());
@@ -118,7 +103,7 @@ public class LimelightTagCheckTeleOp extends OpModeCommand {
         }
         previousTriangle = gamepad1.triangle;
 
-        // Quick x/y reset, same preset as testingtele's Square. Heading is left alone.
+        // Same x/y preset as testingtele's Square; heading is kept.
         if (gamepad1.square && !previousSquare && !checking) {
             localizer.setPose(RELOCALIZE_X_IN, RELOCALIZE_Y_IN, localizer.getHeading());
             localizer.update();
@@ -128,25 +113,27 @@ public class LimelightTagCheckTeleOp extends OpModeCommand {
         }
         previousSquare = gamepad1.square;
 
-        // One-shot check, same lifecycle as the auto: start scanning, wait for frames, evaluate,
-        // then pause again. Ignore presses while a check is already running.
+        // Start scanning, wait for frames, evaluate, then pause. Ignore presses while checking.
         if (gamepad1.cross && !previousCross && !checking) {
             schedule(new SequentialCommandGroup(
                     new InstantCommand(() -> checking = true),
-                    new InstantCommand(localizer::pollLimelight),
+                    new InstantCommand(localizer::start),
                     new WaitCommand((long) FRAME_WAIT_MS),
-                    // Same shape as threetip: isTipped() is the condition, each branch records it.
+                    // Same shape as threetip; each branch records the result.
                     new ConditionalCommand(
-                            new InstantCommand(() -> record(true, allowedTags)),   // tipped -> auto holds
-                            new InstantCommand(() -> record(false, allowedTags)),  // not tipped -> auto shoots
-                            () -> !localizer.isTipped(allowedTags)),
-                    new InstantCommand(localizer::pauseLimelight),
+                            new InstantCommand(() -> record(true, allowedTags)),   // Tipped: auto would hold.
+                            new InstantCommand(() -> record(false, allowedTags)),  // Not tipped: auto would shoot.
+                            () -> {
+                                lastCheckSnapshot = localizer.pollTags();
+                                return !localizer.isTipped(lastCheckSnapshot, allowedTags);
+                            }),
+                    new InstantCommand(localizer::pause),
                     new InstantCommand(() -> checking = false)
             ));
         }
         previousCross = gamepad1.cross;
 
-        run(); // CommandScheduler
+        run();
 
         telemetry.addLine("Limelight tag check (same rule as threetip)");
         telemetry.addData("G1 Cross", "check now");
@@ -184,33 +171,30 @@ public class LimelightTagCheckTeleOp extends OpModeCommand {
 
     /**
      * Records the branch the auto's tip rule took. The condition already polled a fresh frame via
-     * {@link Localizer#isTipped(int...)}, so every value below belongs to that same frame.
+     * {@link Localizer#pollTags()}, so every value below belongs to that same frame.
      */
     private void record(boolean tippedResult, int[] allowedTags) {
         tipped = tippedResult;
-        tagsSeen = localizer.getTagCount();
-        tagsUsed = localizer.getBotposeTagCount();
-        tagsAllowed = localizer.getTagCount(allowedTags);
-        idsSeen = localizer.getTagIds();
-        idsAllowed = localizer.getTagIds(allowedTags);
-        frameValid = localizer.isResultValid();
-        mt2 = localizer.hasMt2Result();
-        pipeline = localizer.getLastPipelineIndex();
-        ageAtCheckMs = localizer.getResultAgeMs();
+        tagsSeen = localizer.getTagCount(lastCheckSnapshot);
+        tagsUsed = localizer.getBotposeTagCount(lastCheckSnapshot);
+        tagsAllowed = localizer.getTagCount(lastCheckSnapshot, allowedTags);
+        idsSeen = localizer.getTagIds(lastCheckSnapshot);
+        idsAllowed = localizer.getTagIds(lastCheckSnapshot, allowedTags);
+        frameValid = localizer.isResultValid(lastCheckSnapshot);
+        mt2 = localizer.hasMt2Result(lastCheckSnapshot);
+        pipeline = localizer.getLastPipelineIndex(lastCheckSnapshot);
+        ageAtCheckMs = localizer.getResultAgeMs(lastCheckSnapshot);
         checked = true;
         sinceCheck.reset();
     }
 
     @Override
     public void stop() {
-        // A command interrupted mid-sequence would leave the camera polling.
-        if (localizer != null) localizer.pauseLimelight();
+        if (localizer != null) {
+            localizer.stop();
+        }
         if (drive != null) {
-            drive.leftFrontPower = 0;
-            drive.rightFrontPower = 0;
-            drive.leftRearPower = 0;
-            drive.rightRearPower = 0;
-            drive.updateMotorPowers();
+            drive.stop();
         }
         super.stop();
     }
