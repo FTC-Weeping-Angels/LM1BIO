@@ -14,6 +14,7 @@ import org.firstinspires.ftc.teamcode.Config.Subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.Control.LookUpTable;
+import org.firstinspires.ftc.teamcode.Util.FieldTags;
 import org.firstinspires.ftc.teamcode.Util.RobotConstants;
 
 /** SOTM-only tuning TeleOp with the standard testingtele drive and mechanism controls. */
@@ -249,6 +250,7 @@ public class ShootOnTheMoveTuningTeleOp extends LinearOpMode {
             shooter.stop();
             intake.stop();
             drive.stop();
+            FieldTags.setBlueFlip(false);
         }
     }
 }

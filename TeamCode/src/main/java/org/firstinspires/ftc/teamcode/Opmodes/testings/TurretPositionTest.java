@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
+import org.firstinspires.ftc.teamcode.Util.FieldTags;
 
 @TeleOp(name = "Turret Position Test", group = "Testing")
 public class TurretPositionTest extends LinearOpMode {
@@ -60,5 +61,6 @@ public class TurretPositionTest extends LinearOpMode {
             telemetry.addData("Servo position", "%.3f", turret.getServoPosition());
             telemetry.update();
         }
+        FieldTags.setBlueFlip(false);
     }
 }

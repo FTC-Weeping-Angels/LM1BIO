@@ -34,6 +34,7 @@ public  abstract class OpModeCommand extends OpMode {
 
     public void stop() {
         reset();
+        FieldTags.setBlueFlip(false);
     }
 
     public abstract void initialize();

@@ -20,6 +20,7 @@ import org.firstinspires.ftc.teamcode.Config.Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
 import org.firstinspires.ftc.teamcode.Util.Alliance;
+import org.firstinspires.ftc.teamcode.Util.FieldTags;
 import org.firstinspires.ftc.teamcode.Util.OpModeCommand;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
@@ -57,6 +58,8 @@ public class threetip extends OpModeCommand {
 
     @Override
     public void initialize() {
+        // The blue path is not mirrored, so a BLUE robot reads the opposite side of the field.
+        FieldTags.setBlueFlip(true);
         r = new Robot(hardwareMap, alliance);
         r.s.stop();
         // Vision only; Pedro owns the Pinpoint.

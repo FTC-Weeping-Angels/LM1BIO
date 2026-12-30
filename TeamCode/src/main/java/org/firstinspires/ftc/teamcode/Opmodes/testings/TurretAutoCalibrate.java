@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.Config.HardwareConfig;
+import org.firstinspires.ftc.teamcode.Util.FieldTags;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Turret;
 
 import java.util.Locale;
@@ -108,7 +109,10 @@ public class TurretAutoCalibrate extends LinearOpMode {
             report();
             telemetry.update();
         }
-        if (isStopRequested()) return;
+        if (isStopRequested()) {
+            FieldTags.setBlueFlip(false);
+            return;
+        }
 
         int index = 0;
         boolean sweeping = false;
@@ -187,6 +191,7 @@ public class TurretAutoCalibrate extends LinearOpMode {
             telemetry.addLine("Options: back to calibration");
             telemetry.update();
         }
+        FieldTags.setBlueFlip(false);
     }
 
 

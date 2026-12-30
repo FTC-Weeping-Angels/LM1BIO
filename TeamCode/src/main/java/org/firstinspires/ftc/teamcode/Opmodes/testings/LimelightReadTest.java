@@ -225,6 +225,7 @@ public class LimelightReadTest extends LinearOpMode {
         } finally {
             drive.stop();
             localizer.stop();
+            FieldTags.setBlueFlip(false);
         }
     }
 

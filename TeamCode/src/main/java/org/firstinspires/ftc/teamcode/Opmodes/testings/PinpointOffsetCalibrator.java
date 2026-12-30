@@ -12,6 +12,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 import org.firstinspires.ftc.teamcode.Config.HardwareConfig;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Drivetrain;
+import org.firstinspires.ftc.teamcode.Util.FieldTags;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -123,7 +124,10 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
             telemetry.addData("Raw ticks X / Y", "%d / %d", pinpoint.getEncoderX(), pinpoint.getEncoderY());
             telemetry.update();
         }
-        if (isStopRequested()) return;
+        if (isStopRequested()) {
+            FieldTags.setBlueFlip(false);
+            return;
+        }
 
         List<RunResult> results = new ArrayList<>();
         String dirReport = "";
@@ -155,6 +159,7 @@ public class PinpointOffsetCalibrator extends LinearOpMode {
             }
         } finally {
             stopDrive();
+            FieldTags.setBlueFlip(false);
         }
 
         showSummary(results, dirReport, true);

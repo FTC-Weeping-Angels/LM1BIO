@@ -160,6 +160,7 @@ public class testingtele extends LinearOpMode {
             intake.stop();
             shooter.stop();
             localizer.stop();
+            FieldTags.setBlueFlip(false);
         }
     }
 

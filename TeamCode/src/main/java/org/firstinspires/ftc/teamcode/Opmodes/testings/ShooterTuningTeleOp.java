@@ -13,6 +13,7 @@ import org.firstinspires.ftc.teamcode.Config.Subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Localizer;
 import org.firstinspires.ftc.teamcode.Config.Subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.Util.FieldTags;
 import org.firstinspires.ftc.teamcode.Util.RobotConstants;
 
 /** Tune shooter velocity and hood settings independently. */
@@ -178,6 +179,7 @@ public class ShooterTuningTeleOp extends LinearOpMode {
             shooter.stop();
             intake.stop();
             drive.stop();
+            FieldTags.setBlueFlip(false);
         }
     }
 }
